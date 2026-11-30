@@ -95,6 +95,18 @@ export const users = pgTable(
     // (listening_history, see listening-history.server.ts), for admins to see.
     // Turning it off deletes what's been kept.
     keepListeningHistory: boolean('keepListeningHistory').notNull().default(true),
+    // Who may start a conversation with them (see messages.server.ts):
+    // 'everyone', 'following' (owners of shows they follow) or 'nobody'.
+    // Admins may always.
+    messagesFrom: text('messagesFrom').$type<'everyone' | 'following' | 'nobody'>().notNull().default('everyone'),
+    // Shown as offline to others even while they're on the site (see presence.server.ts).
+    appearOffline: boolean('appearOffline').notNull().default(false),
+    // How they hear about new messages while they're away: the notifications
+    // menu, desktop notifications, the app's, and an email after a while.
+    inboxMessages: boolean('inboxMessages').notNull().default(true),
+    pushMessages: boolean('pushMessages').notNull().default(true),
+    appPushMessages: boolean('appPushMessages').notNull().default(true),
+    emailMessages: boolean('emailMessages').notNull().default(true),
     // How many of a channel's newest uploads are imported when the user makes
     // a show from it, and considered on each check. Set by admins.
     channelEpisodeLimit: integer('channelEpisodeLimit').notNull().default(10),
@@ -878,6 +890,85 @@ export const episodeActivity = pgTable(
     // hashes change daily, so this is per day.
     uniqueIndex('episode_activity_once_a_day_idx').on(table.episodeId, table.type, table.visitorHash),
   ],
+)
+
+// --- Direct messages (see messages.server.ts) -----------------------------
+
+// A conversation between two users. `pairKey` is their ids, sorted and
+// joined with ':', so there's only ever one between the same two.
+export const conversations = pgTable(
+  'conversation',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    pairKey: text('pairKey').notNull(),
+    createdAt: timestamps.createdAt,
+    // When its latest message was sent, for ordering the inbox.
+    lastMessageAt: timestamp('lastMessageAt', { mode: 'date', withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex('conversation_pairKey_idx').on(table.pairKey)],
+)
+
+// Each of a conversation's two users, with how far they've read.
+export const conversationMembers = pgTable(
+  'conversation_member',
+  {
+    conversationId: text('conversationId')
+      .notNull()
+      .references(() => conversations.id, { onDelete: 'cascade' }),
+    userId: text('userId')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    // Messages sent after this are unread.
+    lastReadAt: timestamp('lastReadAt', { mode: 'date', withTimezone: true }),
+    // When they were last emailed about unread messages here, so each spell
+    // of unread messages is emailed once.
+    emailedAt: timestamp('emailedAt', { mode: 'date', withTimezone: true }),
+    // They removed it from their inbox: it comes back with the next message,
+    // showing only what came after.
+    hiddenAt: timestamp('hiddenAt', { mode: 'date', withTimezone: true }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.conversationId, table.userId] }),
+    index('conversation_member_userId_idx').on(table.userId),
+  ],
+)
+
+export const directMessages = pgTable(
+  'direct_message',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    conversationId: text('conversationId')
+      .notNull()
+      .references(() => conversations.id, { onDelete: 'cascade' }),
+    senderId: text('senderId')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    // Plain text; empty when it's only a GIF.
+    body: text('body').notNull(),
+    // A GIF from KLIPY or GIPHY, as in live chat (see src/lib/gifs.ts).
+    gif: jsonb('gif').$type<ChatGif>(),
+    createdAt: timestamps.createdAt,
+  },
+  (table) => [index('direct_message_conversationId_createdAt_idx').on(table.conversationId, table.createdAt)],
+)
+
+// Users someone has blocked: neither can message the other.
+export const userBlocks = pgTable(
+  'user_block',
+  {
+    blockerId: text('blockerId')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    blockedId: text('blockedId')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: timestamps.createdAt,
+  },
+  (table) => [primaryKey({ columns: [table.blockerId, table.blockedId] }), index('user_block_blockedId_idx').on(table.blockedId)],
 )
 
 // What signed-in users play, download and share, against their account, for

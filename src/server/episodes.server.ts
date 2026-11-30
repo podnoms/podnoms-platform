@@ -148,6 +148,10 @@ export async function listNeighbouringEpisodes(
     id: episodes.id,
     slug: episodes.slug,
     title: episodes.title,
+    // The episode's own artwork; the page falls back to the show's.
+    imageUrl: episodes.imageUrl,
+    // So the list can play them where they are.
+    audioUrl: episodes.audioUrl,
     publishedAt: episodes.publishedAt,
     createdAt: episodes.createdAt,
     durationSeconds: episodes.durationSeconds,

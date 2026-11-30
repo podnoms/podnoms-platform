@@ -4,6 +4,7 @@ import { HeadContent, Outlet, Scripts, createRootRoute, retainSearchParams, useM
 import { AccountOnHoldDialog } from '~/components/account-on-hold-dialog'
 import { AppSidebar } from '~/components/app-sidebar'
 import { ThemeProvider } from '~/components/theme-provider'
+import { MessagesProvider } from '~/components/messages-provider'
 import { TopNav } from '~/components/top-nav'
 import { SidebarInset, SidebarProvider } from '~/components/ui/sidebar'
 import { LoginDialog } from '~/components/login-dialog'
@@ -172,6 +173,7 @@ function RootDocument({
             // between the app and public pages.
             <PlayerProvider signedIn={signedIn}>
               {inAppShell({ signedIn, publicPage, preview }) ? (
+                <MessagesProvider>
                 <SidebarProvider style={{ '--sidebar-width': '18rem' } as CSSProperties}>
                   <AppSidebar />
                   {/* --top-nav-height lets sticky content sit below the sticky top nav. */}
@@ -180,6 +182,7 @@ function RootDocument({
                     {children}
                   </SidebarInset>
                 </SidebarProvider>
+                </MessagesProvider>
               ) : (
                 <>
                   {!publicPage && !ownHeader && <PublicHeader />}

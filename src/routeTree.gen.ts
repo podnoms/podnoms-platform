@@ -24,6 +24,7 @@ import { Route as TosRouteImport } from './routes/tos'
 import { Route as UserShowRouteImport } from './routes/$user_.$show'
 import { Route as AuthedFollowingRouteImport } from './routes/_authed/following'
 import { Route as AuthedLikesRouteImport } from './routes/_authed/likes'
+import { Route as AuthedMessagesRouteImport } from './routes/_authed/messages'
 import { Route as AuthedPlaylistsRouteImport } from './routes/_authed/playlists'
 import { Route as AuthedSecurityRouteImport } from './routes/_authed/security'
 import { Route as AuthedSettingsRouteImport } from './routes/_authed/settings'
@@ -39,6 +40,8 @@ import { Route as UserShowFeedRouteImport } from './routes/$user_.$show_.feed'
 import { Route as UserShowLiveRouteImport } from './routes/$user_.$show_.live'
 import { Route as UserPlaylistsPlaylistSlugRouteImport } from './routes/$user_.playlists.$playlistSlug'
 import { Route as AuthedAdminIndexRouteImport } from './routes/_authed/admin/index'
+import { Route as AuthedMessagesIndexRouteImport } from './routes/_authed/messages/index'
+import { Route as AuthedMessagesConversationIdRouteImport } from './routes/_authed/messages/$conversationId'
 import { Route as AuthedSettingsIndexRouteImport } from './routes/_authed/settings/index'
 import { Route as AuthedSettingsBillingRouteImport } from './routes/_authed/settings/billing'
 import { Route as AuthedSettingsNotificationsRouteImport } from './routes/_authed/settings/notifications'
@@ -51,10 +54,12 @@ import { Route as ApiDomainsAllowedRouteImport } from './routes/api/domains/allo
 import { Route as ApiExtensionEpisodesRouteImport } from './routes/api/extension/episodes'
 import { Route as ApiExtensionShowsRouteImport } from './routes/api/extension/shows'
 import { Route as ApiLiveAuthRouteImport } from './routes/api/live/auth'
+import { Route as ApiMeEventsRouteImport } from './routes/api/me/events'
 import { Route as ApiMobileContinueListeningRouteImport } from './routes/api/mobile/continue-listening'
 import { Route as ApiMobileFollowsRouteImport } from './routes/api/mobile/follows'
 import { Route as ApiMobileHomeRouteImport } from './routes/api/mobile/home'
 import { Route as ApiMobileMeRouteImport } from './routes/api/mobile/me'
+import { Route as ApiMobileMessagingRouteImport } from './routes/api/mobile/messaging'
 import { Route as ApiMobileThemeRouteImport } from './routes/api/mobile/theme'
 import { Route as ApiTrackedLinksTokenRouteImport } from './routes/api/tracked-links/$token'
 import { Route as ApiTraefikConfigRouteImport } from './routes/api/traefik/config'
@@ -75,8 +80,10 @@ import { Route as ApiMobileAuthSignInRouteImport } from './routes/api/mobile/aut
 import { Route as ApiMobileAuthSignOutRouteImport } from './routes/api/mobile/auth/sign-out'
 import { Route as ApiMobileAuthTwoFactorRouteImport } from './routes/api/mobile/auth/two-factor'
 import { Route as ApiMobileChatIdRouteImport } from './routes/api/mobile/chat/$id'
+import { Route as ApiMobileDirectMessagesIdRouteImport } from './routes/api/mobile/direct-messages/$id'
 import { Route as ApiMobileEpisodesIndexRouteImport } from './routes/api/mobile/episodes/index'
 import { Route as ApiMobileLiveIndexRouteImport } from './routes/api/mobile/live/index'
+import { Route as ApiMobileMessagesIndexRouteImport } from './routes/api/mobile/messages/index'
 import { Route as ApiMobileNotificationsIndexRouteImport } from './routes/api/mobile/notifications/index'
 import { Route as ApiMobileNotificationsDeviceRouteImport } from './routes/api/mobile/notifications/device'
 import { Route as ApiMobileNotificationsShowsRouteImport } from './routes/api/mobile/notifications/shows'
@@ -99,6 +106,8 @@ import { Route as ApiMobileEpisodesIdPositionRouteImport } from './routes/api/mo
 import { Route as ApiMobileEpisodesIdRetryRouteImport } from './routes/api/mobile/episodes/$id/retry'
 import { Route as ApiMobileEpisodesIdWaveformRouteImport } from './routes/api/mobile/episodes/$id/waveform'
 import { Route as ApiMobileLiveShowIdIndexRouteImport } from './routes/api/mobile/live/$showId/index'
+import { Route as ApiMobileMessagesIdIndexRouteImport } from './routes/api/mobile/messages/$id/index'
+import { Route as ApiMobileMessagesIdReadRouteImport } from './routes/api/mobile/messages/$id/read'
 import { Route as ApiShowsShowIdLiveEventsRouteImport } from './routes/api/shows/$showId/live/events'
 import { Route as ApiMobileLiveShowIdHlsSplatRouteImport } from './routes/api/mobile/live/$showId/hls/$'
 import { Route as ApiShowsShowIdLiveHlsSplatRouteImport } from './routes/api/shows/$showId/live/hls/$'
@@ -177,6 +186,11 @@ const AuthedLikesRoute = AuthedLikesRouteImport.update({
   path: '/likes',
   getParentRoute: () => AuthedRoute,
 } as any)
+const AuthedMessagesRoute = AuthedMessagesRouteImport.update({
+  id: '/messages',
+  path: '/messages',
+  getParentRoute: () => AuthedRoute,
+} as any)
 const AuthedPlaylistsRoute = AuthedPlaylistsRouteImport.update({
   id: '/playlists',
   path: '/playlists',
@@ -253,6 +267,17 @@ const AuthedAdminIndexRoute = AuthedAdminIndexRouteImport.update({
   path: '/admin/',
   getParentRoute: () => AuthedRoute,
 } as any)
+const AuthedMessagesIndexRoute = AuthedMessagesIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AuthedMessagesRoute,
+} as any)
+const AuthedMessagesConversationIdRoute =
+  AuthedMessagesConversationIdRouteImport.update({
+    id: '/$conversationId',
+    path: '/$conversationId',
+    getParentRoute: () => AuthedMessagesRoute,
+  } as any)
 const AuthedSettingsIndexRoute = AuthedSettingsIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -314,6 +339,11 @@ const ApiLiveAuthRoute = ApiLiveAuthRouteImport.update({
   path: '/api/live/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiMeEventsRoute = ApiMeEventsRouteImport.update({
+  id: '/api/me/events',
+  path: '/api/me/events',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiMobileContinueListeningRoute =
   ApiMobileContinueListeningRouteImport.update({
     id: '/api/mobile/continue-listening',
@@ -333,6 +363,11 @@ const ApiMobileHomeRoute = ApiMobileHomeRouteImport.update({
 const ApiMobileMeRoute = ApiMobileMeRouteImport.update({
   id: '/api/mobile/me',
   path: '/api/mobile/me',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiMobileMessagingRoute = ApiMobileMessagingRouteImport.update({
+  id: '/api/mobile/messaging',
+  path: '/api/mobile/messaging',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiMobileThemeRoute = ApiMobileThemeRouteImport.update({
@@ -440,6 +475,12 @@ const ApiMobileChatIdRoute = ApiMobileChatIdRouteImport.update({
   path: '/api/mobile/chat/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiMobileDirectMessagesIdRoute =
+  ApiMobileDirectMessagesIdRouteImport.update({
+    id: '/api/mobile/direct-messages/$id',
+    path: '/api/mobile/direct-messages/$id',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiMobileEpisodesIndexRoute = ApiMobileEpisodesIndexRouteImport.update({
   id: '/api/mobile/episodes/',
   path: '/api/mobile/episodes/',
@@ -448,6 +489,11 @@ const ApiMobileEpisodesIndexRoute = ApiMobileEpisodesIndexRouteImport.update({
 const ApiMobileLiveIndexRoute = ApiMobileLiveIndexRouteImport.update({
   id: '/api/mobile/live/',
   path: '/api/mobile/live/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiMobileMessagesIndexRoute = ApiMobileMessagesIndexRouteImport.update({
+  id: '/api/mobile/messages/',
+  path: '/api/mobile/messages/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiMobileNotificationsIndexRoute =
@@ -576,6 +622,17 @@ const ApiMobileLiveShowIdIndexRoute =
     path: '/api/mobile/live/$showId/',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiMobileMessagesIdIndexRoute =
+  ApiMobileMessagesIdIndexRouteImport.update({
+    id: '/api/mobile/messages/$id/',
+    path: '/api/mobile/messages/$id/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiMobileMessagesIdReadRoute = ApiMobileMessagesIdReadRouteImport.update({
+  id: '/api/mobile/messages/$id/read',
+  path: '/api/mobile/messages/$id/read',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiShowsShowIdLiveEventsRoute =
   ApiShowsShowIdLiveEventsRouteImport.update({
     id: '/api/shows/$showId/live/events',
@@ -610,6 +667,7 @@ export interface FileRoutesByFullPath {
   '/$user/$show': typeof UserShowRoute
   '/following': typeof AuthedFollowingRoute
   '/likes': typeof AuthedLikesRoute
+  '/messages': typeof AuthedMessagesRouteWithChildren
   '/playlists': typeof AuthedPlaylistsRoute
   '/security': typeof AuthedSecurityRoute
   '/settings': typeof AuthedSettingsRouteWithChildren
@@ -624,6 +682,7 @@ export interface FileRoutesByFullPath {
   '/$user/$show/feed': typeof UserShowFeedRoute
   '/$user/$show/live': typeof UserShowLiveRoute
   '/$user/playlists/$playlistSlug': typeof UserPlaylistsPlaylistSlugRoute
+  '/messages/$conversationId': typeof AuthedMessagesConversationIdRoute
   '/settings/billing': typeof AuthedSettingsBillingRoute
   '/settings/notifications': typeof AuthedSettingsNotificationsRoute
   '/settings/privacy': typeof AuthedSettingsPrivacyRoute
@@ -635,15 +694,18 @@ export interface FileRoutesByFullPath {
   '/api/extension/episodes': typeof ApiExtensionEpisodesRoute
   '/api/extension/shows': typeof ApiExtensionShowsRoute
   '/api/live/auth': typeof ApiLiveAuthRoute
+  '/api/me/events': typeof ApiMeEventsRoute
   '/api/mobile/continue-listening': typeof ApiMobileContinueListeningRoute
   '/api/mobile/follows': typeof ApiMobileFollowsRoute
   '/api/mobile/home': typeof ApiMobileHomeRoute
   '/api/mobile/me': typeof ApiMobileMeRoute
+  '/api/mobile/messaging': typeof ApiMobileMessagingRoute
   '/api/mobile/theme': typeof ApiMobileThemeRoute
   '/api/tracked-links/$token': typeof ApiTrackedLinksTokenRoute
   '/api/traefik/config': typeof ApiTraefikConfigRoute
   '/fonts/$family/$file': typeof FontsFamilyFileRoute
   '/admin/': typeof AuthedAdminIndexRoute
+  '/messages/': typeof AuthedMessagesIndexRoute
   '/settings/': typeof AuthedSettingsIndexRoute
   '/$user/$show/manage': typeof AuthedUserShowManageRoute
   '/admin/users/$userId': typeof AuthedAdminUsersUserIdRoute
@@ -661,6 +723,7 @@ export interface FileRoutesByFullPath {
   '/api/mobile/auth/sign-out': typeof ApiMobileAuthSignOutRoute
   '/api/mobile/auth/two-factor': typeof ApiMobileAuthTwoFactorRoute
   '/api/mobile/chat/$id': typeof ApiMobileChatIdRoute
+  '/api/mobile/direct-messages/$id': typeof ApiMobileDirectMessagesIdRoute
   '/api/mobile/notifications/device': typeof ApiMobileNotificationsDeviceRoute
   '/api/mobile/notifications/shows': typeof ApiMobileNotificationsShowsRoute
   '/api/mobile/shows/$showId': typeof ApiMobileShowsShowIdRoute
@@ -668,6 +731,7 @@ export interface FileRoutesByFullPath {
   '/embed/$user/$show/$episode': typeof EmbedUserShowEpisodeRoute
   '/api/mobile/episodes/': typeof ApiMobileEpisodesIndexRoute
   '/api/mobile/live/': typeof ApiMobileLiveIndexRoute
+  '/api/mobile/messages/': typeof ApiMobileMessagesIndexRoute
   '/api/mobile/notifications/': typeof ApiMobileNotificationsIndexRoute
   '/api/mobile/shows/': typeof ApiMobileShowsIndexRoute
   '/$user/$show/$episode/manage': typeof AuthedUserShowEpisodeManageRoute
@@ -682,10 +746,12 @@ export interface FileRoutesByFullPath {
   '/api/mobile/episodes/$id/position': typeof ApiMobileEpisodesIdPositionRoute
   '/api/mobile/episodes/$id/retry': typeof ApiMobileEpisodesIdRetryRoute
   '/api/mobile/episodes/$id/waveform': typeof ApiMobileEpisodesIdWaveformRoute
+  '/api/mobile/messages/$id/read': typeof ApiMobileMessagesIdReadRoute
   '/api/shows/$showId/live/events': typeof ApiShowsShowIdLiveEventsRoute
   '/api/mobile/comments/$id/': typeof ApiMobileCommentsIdIndexRoute
   '/api/mobile/episodes/$id/': typeof ApiMobileEpisodesIdIndexRoute
   '/api/mobile/live/$showId/': typeof ApiMobileLiveShowIdIndexRoute
+  '/api/mobile/messages/$id/': typeof ApiMobileMessagesIdIndexRoute
   '/api/mobile/live/$showId/hls/$': typeof ApiMobileLiveShowIdHlsSplatRoute
   '/api/shows/$showId/live/hls/$': typeof ApiShowsShowIdLiveHlsSplatRoute
 }
@@ -717,6 +783,7 @@ export interface FileRoutesByTo {
   '/$user/$show/feed': typeof UserShowFeedRoute
   '/$user/$show/live': typeof UserShowLiveRoute
   '/$user/playlists/$playlistSlug': typeof UserPlaylistsPlaylistSlugRoute
+  '/messages/$conversationId': typeof AuthedMessagesConversationIdRoute
   '/settings/billing': typeof AuthedSettingsBillingRoute
   '/settings/notifications': typeof AuthedSettingsNotificationsRoute
   '/settings/privacy': typeof AuthedSettingsPrivacyRoute
@@ -728,15 +795,18 @@ export interface FileRoutesByTo {
   '/api/extension/episodes': typeof ApiExtensionEpisodesRoute
   '/api/extension/shows': typeof ApiExtensionShowsRoute
   '/api/live/auth': typeof ApiLiveAuthRoute
+  '/api/me/events': typeof ApiMeEventsRoute
   '/api/mobile/continue-listening': typeof ApiMobileContinueListeningRoute
   '/api/mobile/follows': typeof ApiMobileFollowsRoute
   '/api/mobile/home': typeof ApiMobileHomeRoute
   '/api/mobile/me': typeof ApiMobileMeRoute
+  '/api/mobile/messaging': typeof ApiMobileMessagingRoute
   '/api/mobile/theme': typeof ApiMobileThemeRoute
   '/api/tracked-links/$token': typeof ApiTrackedLinksTokenRoute
   '/api/traefik/config': typeof ApiTraefikConfigRoute
   '/fonts/$family/$file': typeof FontsFamilyFileRoute
   '/admin': typeof AuthedAdminIndexRoute
+  '/messages': typeof AuthedMessagesIndexRoute
   '/settings': typeof AuthedSettingsIndexRoute
   '/$user/$show/manage': typeof AuthedUserShowManageRoute
   '/admin/users/$userId': typeof AuthedAdminUsersUserIdRoute
@@ -754,6 +824,7 @@ export interface FileRoutesByTo {
   '/api/mobile/auth/sign-out': typeof ApiMobileAuthSignOutRoute
   '/api/mobile/auth/two-factor': typeof ApiMobileAuthTwoFactorRoute
   '/api/mobile/chat/$id': typeof ApiMobileChatIdRoute
+  '/api/mobile/direct-messages/$id': typeof ApiMobileDirectMessagesIdRoute
   '/api/mobile/notifications/device': typeof ApiMobileNotificationsDeviceRoute
   '/api/mobile/notifications/shows': typeof ApiMobileNotificationsShowsRoute
   '/api/mobile/shows/$showId': typeof ApiMobileShowsShowIdRoute
@@ -761,6 +832,7 @@ export interface FileRoutesByTo {
   '/embed/$user/$show/$episode': typeof EmbedUserShowEpisodeRoute
   '/api/mobile/episodes': typeof ApiMobileEpisodesIndexRoute
   '/api/mobile/live': typeof ApiMobileLiveIndexRoute
+  '/api/mobile/messages': typeof ApiMobileMessagesIndexRoute
   '/api/mobile/notifications': typeof ApiMobileNotificationsIndexRoute
   '/api/mobile/shows': typeof ApiMobileShowsIndexRoute
   '/$user/$show/$episode/manage': typeof AuthedUserShowEpisodeManageRoute
@@ -775,10 +847,12 @@ export interface FileRoutesByTo {
   '/api/mobile/episodes/$id/position': typeof ApiMobileEpisodesIdPositionRoute
   '/api/mobile/episodes/$id/retry': typeof ApiMobileEpisodesIdRetryRoute
   '/api/mobile/episodes/$id/waveform': typeof ApiMobileEpisodesIdWaveformRoute
+  '/api/mobile/messages/$id/read': typeof ApiMobileMessagesIdReadRoute
   '/api/shows/$showId/live/events': typeof ApiShowsShowIdLiveEventsRoute
   '/api/mobile/comments/$id': typeof ApiMobileCommentsIdIndexRoute
   '/api/mobile/episodes/$id': typeof ApiMobileEpisodesIdIndexRoute
   '/api/mobile/live/$showId': typeof ApiMobileLiveShowIdIndexRoute
+  '/api/mobile/messages/$id': typeof ApiMobileMessagesIdIndexRoute
   '/api/mobile/live/$showId/hls/$': typeof ApiMobileLiveShowIdHlsSplatRoute
   '/api/shows/$showId/live/hls/$': typeof ApiShowsShowIdLiveHlsSplatRoute
 }
@@ -799,6 +873,7 @@ export interface FileRoutesById {
   '/$user_/$show': typeof UserShowRoute
   '/_authed/following': typeof AuthedFollowingRoute
   '/_authed/likes': typeof AuthedLikesRoute
+  '/_authed/messages': typeof AuthedMessagesRouteWithChildren
   '/_authed/playlists': typeof AuthedPlaylistsRoute
   '/_authed/security': typeof AuthedSecurityRoute
   '/_authed/settings': typeof AuthedSettingsRouteWithChildren
@@ -813,6 +888,7 @@ export interface FileRoutesById {
   '/$user_/$show_/feed': typeof UserShowFeedRoute
   '/$user_/$show_/live': typeof UserShowLiveRoute
   '/$user_/playlists/$playlistSlug': typeof UserPlaylistsPlaylistSlugRoute
+  '/_authed/messages/$conversationId': typeof AuthedMessagesConversationIdRoute
   '/_authed/settings/billing': typeof AuthedSettingsBillingRoute
   '/_authed/settings/notifications': typeof AuthedSettingsNotificationsRoute
   '/_authed/settings/privacy': typeof AuthedSettingsPrivacyRoute
@@ -824,15 +900,18 @@ export interface FileRoutesById {
   '/api/extension/episodes': typeof ApiExtensionEpisodesRoute
   '/api/extension/shows': typeof ApiExtensionShowsRoute
   '/api/live/auth': typeof ApiLiveAuthRoute
+  '/api/me/events': typeof ApiMeEventsRoute
   '/api/mobile/continue-listening': typeof ApiMobileContinueListeningRoute
   '/api/mobile/follows': typeof ApiMobileFollowsRoute
   '/api/mobile/home': typeof ApiMobileHomeRoute
   '/api/mobile/me': typeof ApiMobileMeRoute
+  '/api/mobile/messaging': typeof ApiMobileMessagingRoute
   '/api/mobile/theme': typeof ApiMobileThemeRoute
   '/api/tracked-links/$token': typeof ApiTrackedLinksTokenRoute
   '/api/traefik/config': typeof ApiTraefikConfigRoute
   '/fonts/$family/$file': typeof FontsFamilyFileRoute
   '/_authed/admin/': typeof AuthedAdminIndexRoute
+  '/_authed/messages/': typeof AuthedMessagesIndexRoute
   '/_authed/settings/': typeof AuthedSettingsIndexRoute
   '/_authed/$user_/$show/manage': typeof AuthedUserShowManageRoute
   '/_authed/admin/users/$userId': typeof AuthedAdminUsersUserIdRoute
@@ -850,6 +929,7 @@ export interface FileRoutesById {
   '/api/mobile/auth/sign-out': typeof ApiMobileAuthSignOutRoute
   '/api/mobile/auth/two-factor': typeof ApiMobileAuthTwoFactorRoute
   '/api/mobile/chat/$id': typeof ApiMobileChatIdRoute
+  '/api/mobile/direct-messages/$id': typeof ApiMobileDirectMessagesIdRoute
   '/api/mobile/notifications/device': typeof ApiMobileNotificationsDeviceRoute
   '/api/mobile/notifications/shows': typeof ApiMobileNotificationsShowsRoute
   '/api/mobile/shows/$showId': typeof ApiMobileShowsShowIdRoute
@@ -857,6 +937,7 @@ export interface FileRoutesById {
   '/embed/$user/$show/$episode': typeof EmbedUserShowEpisodeRoute
   '/api/mobile/episodes/': typeof ApiMobileEpisodesIndexRoute
   '/api/mobile/live/': typeof ApiMobileLiveIndexRoute
+  '/api/mobile/messages/': typeof ApiMobileMessagesIndexRoute
   '/api/mobile/notifications/': typeof ApiMobileNotificationsIndexRoute
   '/api/mobile/shows/': typeof ApiMobileShowsIndexRoute
   '/_authed/$user_/$show_/$episode/manage': typeof AuthedUserShowEpisodeManageRoute
@@ -871,10 +952,12 @@ export interface FileRoutesById {
   '/api/mobile/episodes/$id/position': typeof ApiMobileEpisodesIdPositionRoute
   '/api/mobile/episodes/$id/retry': typeof ApiMobileEpisodesIdRetryRoute
   '/api/mobile/episodes/$id/waveform': typeof ApiMobileEpisodesIdWaveformRoute
+  '/api/mobile/messages/$id/read': typeof ApiMobileMessagesIdReadRoute
   '/api/shows/$showId/live/events': typeof ApiShowsShowIdLiveEventsRoute
   '/api/mobile/comments/$id/': typeof ApiMobileCommentsIdIndexRoute
   '/api/mobile/episodes/$id/': typeof ApiMobileEpisodesIdIndexRoute
   '/api/mobile/live/$showId/': typeof ApiMobileLiveShowIdIndexRoute
+  '/api/mobile/messages/$id/': typeof ApiMobileMessagesIdIndexRoute
   '/api/mobile/live/$showId/hls/$': typeof ApiMobileLiveShowIdHlsSplatRoute
   '/api/shows/$showId/live/hls/$': typeof ApiShowsShowIdLiveHlsSplatRoute
 }
@@ -895,6 +978,7 @@ export interface FileRouteTypes {
     | '/$user/$show'
     | '/following'
     | '/likes'
+    | '/messages'
     | '/playlists'
     | '/security'
     | '/settings'
@@ -909,6 +993,7 @@ export interface FileRouteTypes {
     | '/$user/$show/feed'
     | '/$user/$show/live'
     | '/$user/playlists/$playlistSlug'
+    | '/messages/$conversationId'
     | '/settings/billing'
     | '/settings/notifications'
     | '/settings/privacy'
@@ -920,15 +1005,18 @@ export interface FileRouteTypes {
     | '/api/extension/episodes'
     | '/api/extension/shows'
     | '/api/live/auth'
+    | '/api/me/events'
     | '/api/mobile/continue-listening'
     | '/api/mobile/follows'
     | '/api/mobile/home'
     | '/api/mobile/me'
+    | '/api/mobile/messaging'
     | '/api/mobile/theme'
     | '/api/tracked-links/$token'
     | '/api/traefik/config'
     | '/fonts/$family/$file'
     | '/admin/'
+    | '/messages/'
     | '/settings/'
     | '/$user/$show/manage'
     | '/admin/users/$userId'
@@ -946,6 +1034,7 @@ export interface FileRouteTypes {
     | '/api/mobile/auth/sign-out'
     | '/api/mobile/auth/two-factor'
     | '/api/mobile/chat/$id'
+    | '/api/mobile/direct-messages/$id'
     | '/api/mobile/notifications/device'
     | '/api/mobile/notifications/shows'
     | '/api/mobile/shows/$showId'
@@ -953,6 +1042,7 @@ export interface FileRouteTypes {
     | '/embed/$user/$show/$episode'
     | '/api/mobile/episodes/'
     | '/api/mobile/live/'
+    | '/api/mobile/messages/'
     | '/api/mobile/notifications/'
     | '/api/mobile/shows/'
     | '/$user/$show/$episode/manage'
@@ -967,10 +1057,12 @@ export interface FileRouteTypes {
     | '/api/mobile/episodes/$id/position'
     | '/api/mobile/episodes/$id/retry'
     | '/api/mobile/episodes/$id/waveform'
+    | '/api/mobile/messages/$id/read'
     | '/api/shows/$showId/live/events'
     | '/api/mobile/comments/$id/'
     | '/api/mobile/episodes/$id/'
     | '/api/mobile/live/$showId/'
+    | '/api/mobile/messages/$id/'
     | '/api/mobile/live/$showId/hls/$'
     | '/api/shows/$showId/live/hls/$'
   fileRoutesByTo: FileRoutesByTo
@@ -1002,6 +1094,7 @@ export interface FileRouteTypes {
     | '/$user/$show/feed'
     | '/$user/$show/live'
     | '/$user/playlists/$playlistSlug'
+    | '/messages/$conversationId'
     | '/settings/billing'
     | '/settings/notifications'
     | '/settings/privacy'
@@ -1013,15 +1106,18 @@ export interface FileRouteTypes {
     | '/api/extension/episodes'
     | '/api/extension/shows'
     | '/api/live/auth'
+    | '/api/me/events'
     | '/api/mobile/continue-listening'
     | '/api/mobile/follows'
     | '/api/mobile/home'
     | '/api/mobile/me'
+    | '/api/mobile/messaging'
     | '/api/mobile/theme'
     | '/api/tracked-links/$token'
     | '/api/traefik/config'
     | '/fonts/$family/$file'
     | '/admin'
+    | '/messages'
     | '/settings'
     | '/$user/$show/manage'
     | '/admin/users/$userId'
@@ -1039,6 +1135,7 @@ export interface FileRouteTypes {
     | '/api/mobile/auth/sign-out'
     | '/api/mobile/auth/two-factor'
     | '/api/mobile/chat/$id'
+    | '/api/mobile/direct-messages/$id'
     | '/api/mobile/notifications/device'
     | '/api/mobile/notifications/shows'
     | '/api/mobile/shows/$showId'
@@ -1046,6 +1143,7 @@ export interface FileRouteTypes {
     | '/embed/$user/$show/$episode'
     | '/api/mobile/episodes'
     | '/api/mobile/live'
+    | '/api/mobile/messages'
     | '/api/mobile/notifications'
     | '/api/mobile/shows'
     | '/$user/$show/$episode/manage'
@@ -1060,10 +1158,12 @@ export interface FileRouteTypes {
     | '/api/mobile/episodes/$id/position'
     | '/api/mobile/episodes/$id/retry'
     | '/api/mobile/episodes/$id/waveform'
+    | '/api/mobile/messages/$id/read'
     | '/api/shows/$showId/live/events'
     | '/api/mobile/comments/$id'
     | '/api/mobile/episodes/$id'
     | '/api/mobile/live/$showId'
+    | '/api/mobile/messages/$id'
     | '/api/mobile/live/$showId/hls/$'
     | '/api/shows/$showId/live/hls/$'
   id:
@@ -1083,6 +1183,7 @@ export interface FileRouteTypes {
     | '/$user_/$show'
     | '/_authed/following'
     | '/_authed/likes'
+    | '/_authed/messages'
     | '/_authed/playlists'
     | '/_authed/security'
     | '/_authed/settings'
@@ -1097,6 +1198,7 @@ export interface FileRouteTypes {
     | '/$user_/$show_/feed'
     | '/$user_/$show_/live'
     | '/$user_/playlists/$playlistSlug'
+    | '/_authed/messages/$conversationId'
     | '/_authed/settings/billing'
     | '/_authed/settings/notifications'
     | '/_authed/settings/privacy'
@@ -1108,15 +1210,18 @@ export interface FileRouteTypes {
     | '/api/extension/episodes'
     | '/api/extension/shows'
     | '/api/live/auth'
+    | '/api/me/events'
     | '/api/mobile/continue-listening'
     | '/api/mobile/follows'
     | '/api/mobile/home'
     | '/api/mobile/me'
+    | '/api/mobile/messaging'
     | '/api/mobile/theme'
     | '/api/tracked-links/$token'
     | '/api/traefik/config'
     | '/fonts/$family/$file'
     | '/_authed/admin/'
+    | '/_authed/messages/'
     | '/_authed/settings/'
     | '/_authed/$user_/$show/manage'
     | '/_authed/admin/users/$userId'
@@ -1134,6 +1239,7 @@ export interface FileRouteTypes {
     | '/api/mobile/auth/sign-out'
     | '/api/mobile/auth/two-factor'
     | '/api/mobile/chat/$id'
+    | '/api/mobile/direct-messages/$id'
     | '/api/mobile/notifications/device'
     | '/api/mobile/notifications/shows'
     | '/api/mobile/shows/$showId'
@@ -1141,6 +1247,7 @@ export interface FileRouteTypes {
     | '/embed/$user/$show/$episode'
     | '/api/mobile/episodes/'
     | '/api/mobile/live/'
+    | '/api/mobile/messages/'
     | '/api/mobile/notifications/'
     | '/api/mobile/shows/'
     | '/_authed/$user_/$show_/$episode/manage'
@@ -1155,10 +1262,12 @@ export interface FileRouteTypes {
     | '/api/mobile/episodes/$id/position'
     | '/api/mobile/episodes/$id/retry'
     | '/api/mobile/episodes/$id/waveform'
+    | '/api/mobile/messages/$id/read'
     | '/api/shows/$showId/live/events'
     | '/api/mobile/comments/$id/'
     | '/api/mobile/episodes/$id/'
     | '/api/mobile/live/$showId/'
+    | '/api/mobile/messages/$id/'
     | '/api/mobile/live/$showId/hls/$'
     | '/api/shows/$showId/live/hls/$'
   fileRoutesById: FileRoutesById
@@ -1195,10 +1304,12 @@ export interface RootRouteChildren {
   ApiExtensionEpisodesRoute: typeof ApiExtensionEpisodesRoute
   ApiExtensionShowsRoute: typeof ApiExtensionShowsRoute
   ApiLiveAuthRoute: typeof ApiLiveAuthRoute
+  ApiMeEventsRoute: typeof ApiMeEventsRoute
   ApiMobileContinueListeningRoute: typeof ApiMobileContinueListeningRoute
   ApiMobileFollowsRoute: typeof ApiMobileFollowsRoute
   ApiMobileHomeRoute: typeof ApiMobileHomeRoute
   ApiMobileMeRoute: typeof ApiMobileMeRoute
+  ApiMobileMessagingRoute: typeof ApiMobileMessagingRoute
   ApiMobileThemeRoute: typeof ApiMobileThemeRoute
   ApiTrackedLinksTokenRoute: typeof ApiTrackedLinksTokenRoute
   ApiTraefikConfigRoute: typeof ApiTraefikConfigRoute
@@ -1217,6 +1328,7 @@ export interface RootRouteChildren {
   ApiMobileAuthSignOutRoute: typeof ApiMobileAuthSignOutRoute
   ApiMobileAuthTwoFactorRoute: typeof ApiMobileAuthTwoFactorRoute
   ApiMobileChatIdRoute: typeof ApiMobileChatIdRoute
+  ApiMobileDirectMessagesIdRoute: typeof ApiMobileDirectMessagesIdRoute
   ApiMobileNotificationsDeviceRoute: typeof ApiMobileNotificationsDeviceRoute
   ApiMobileNotificationsShowsRoute: typeof ApiMobileNotificationsShowsRoute
   ApiMobileShowsShowIdRoute: typeof ApiMobileShowsShowIdRoute
@@ -1224,6 +1336,7 @@ export interface RootRouteChildren {
   EmbedUserShowEpisodeRoute: typeof EmbedUserShowEpisodeRoute
   ApiMobileEpisodesIndexRoute: typeof ApiMobileEpisodesIndexRoute
   ApiMobileLiveIndexRoute: typeof ApiMobileLiveIndexRoute
+  ApiMobileMessagesIndexRoute: typeof ApiMobileMessagesIndexRoute
   ApiMobileNotificationsIndexRoute: typeof ApiMobileNotificationsIndexRoute
   ApiMobileShowsIndexRoute: typeof ApiMobileShowsIndexRoute
   ApiEpisodesIdHlsSplatRoute: typeof ApiEpisodesIdHlsSplatRoute
@@ -1237,10 +1350,12 @@ export interface RootRouteChildren {
   ApiMobileEpisodesIdPositionRoute: typeof ApiMobileEpisodesIdPositionRoute
   ApiMobileEpisodesIdRetryRoute: typeof ApiMobileEpisodesIdRetryRoute
   ApiMobileEpisodesIdWaveformRoute: typeof ApiMobileEpisodesIdWaveformRoute
+  ApiMobileMessagesIdReadRoute: typeof ApiMobileMessagesIdReadRoute
   ApiShowsShowIdLiveEventsRoute: typeof ApiShowsShowIdLiveEventsRoute
   ApiMobileCommentsIdIndexRoute: typeof ApiMobileCommentsIdIndexRoute
   ApiMobileEpisodesIdIndexRoute: typeof ApiMobileEpisodesIdIndexRoute
   ApiMobileLiveShowIdIndexRoute: typeof ApiMobileLiveShowIdIndexRoute
+  ApiMobileMessagesIdIndexRoute: typeof ApiMobileMessagesIdIndexRoute
   ApiMobileLiveShowIdHlsSplatRoute: typeof ApiMobileLiveShowIdHlsSplatRoute
   ApiShowsShowIdLiveHlsSplatRoute: typeof ApiShowsShowIdLiveHlsSplatRoute
 }
@@ -1352,6 +1467,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedLikesRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/_authed/messages': {
+      id: '/_authed/messages'
+      path: '/messages'
+      fullPath: '/messages'
+      preLoaderRoute: typeof AuthedMessagesRouteImport
+      parentRoute: typeof AuthedRoute
+    }
     '/_authed/playlists': {
       id: '/_authed/playlists'
       path: '/playlists'
@@ -1457,6 +1579,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthedAdminIndexRouteImport
       parentRoute: typeof AuthedRoute
     }
+    '/_authed/messages/': {
+      id: '/_authed/messages/'
+      path: '/'
+      fullPath: '/messages/'
+      preLoaderRoute: typeof AuthedMessagesIndexRouteImport
+      parentRoute: typeof AuthedMessagesRoute
+    }
+    '/_authed/messages/$conversationId': {
+      id: '/_authed/messages/$conversationId'
+      path: '/$conversationId'
+      fullPath: '/messages/$conversationId'
+      preLoaderRoute: typeof AuthedMessagesConversationIdRouteImport
+      parentRoute: typeof AuthedMessagesRoute
+    }
     '/_authed/settings/': {
       id: '/_authed/settings/'
       path: '/'
@@ -1541,6 +1677,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiLiveAuthRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/me/events': {
+      id: '/api/me/events'
+      path: '/api/me/events'
+      fullPath: '/api/me/events'
+      preLoaderRoute: typeof ApiMeEventsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/mobile/continue-listening': {
       id: '/api/mobile/continue-listening'
       path: '/api/mobile/continue-listening'
@@ -1567,6 +1710,13 @@ declare module '@tanstack/react-router' {
       path: '/api/mobile/me'
       fullPath: '/api/mobile/me'
       preLoaderRoute: typeof ApiMobileMeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/mobile/messaging': {
+      id: '/api/mobile/messaging'
+      path: '/api/mobile/messaging'
+      fullPath: '/api/mobile/messaging'
+      preLoaderRoute: typeof ApiMobileMessagingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/mobile/theme': {
@@ -1709,6 +1859,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiMobileChatIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/mobile/direct-messages/$id': {
+      id: '/api/mobile/direct-messages/$id'
+      path: '/api/mobile/direct-messages/$id'
+      fullPath: '/api/mobile/direct-messages/$id'
+      preLoaderRoute: typeof ApiMobileDirectMessagesIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/mobile/episodes/': {
       id: '/api/mobile/episodes/'
       path: '/api/mobile/episodes'
@@ -1721,6 +1878,13 @@ declare module '@tanstack/react-router' {
       path: '/api/mobile/live'
       fullPath: '/api/mobile/live/'
       preLoaderRoute: typeof ApiMobileLiveIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/mobile/messages/': {
+      id: '/api/mobile/messages/'
+      path: '/api/mobile/messages'
+      fullPath: '/api/mobile/messages/'
+      preLoaderRoute: typeof ApiMobileMessagesIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/mobile/notifications/': {
@@ -1877,6 +2041,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiMobileLiveShowIdIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/mobile/messages/$id/': {
+      id: '/api/mobile/messages/$id/'
+      path: '/api/mobile/messages/$id'
+      fullPath: '/api/mobile/messages/$id/'
+      preLoaderRoute: typeof ApiMobileMessagesIdIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/mobile/messages/$id/read': {
+      id: '/api/mobile/messages/$id/read'
+      path: '/api/mobile/messages/$id/read'
+      fullPath: '/api/mobile/messages/$id/read'
+      preLoaderRoute: typeof ApiMobileMessagesIdReadRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/shows/$showId/live/events': {
       id: '/api/shows/$showId/live/events'
       path: '/api/shows/$showId/live/events'
@@ -1901,6 +2079,20 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AuthedMessagesRouteChildren {
+  AuthedMessagesConversationIdRoute: typeof AuthedMessagesConversationIdRoute
+  AuthedMessagesIndexRoute: typeof AuthedMessagesIndexRoute
+}
+
+const AuthedMessagesRouteChildren: AuthedMessagesRouteChildren = {
+  AuthedMessagesConversationIdRoute: AuthedMessagesConversationIdRoute,
+  AuthedMessagesIndexRoute: AuthedMessagesIndexRoute,
+}
+
+const AuthedMessagesRouteWithChildren = AuthedMessagesRoute._addFileChildren(
+  AuthedMessagesRouteChildren,
+)
+
 interface AuthedSettingsRouteChildren {
   AuthedSettingsBillingRoute: typeof AuthedSettingsBillingRoute
   AuthedSettingsNotificationsRoute: typeof AuthedSettingsNotificationsRoute
@@ -1924,6 +2116,7 @@ const AuthedSettingsRouteWithChildren = AuthedSettingsRoute._addFileChildren(
 interface AuthedRouteChildren {
   AuthedFollowingRoute: typeof AuthedFollowingRoute
   AuthedLikesRoute: typeof AuthedLikesRoute
+  AuthedMessagesRoute: typeof AuthedMessagesRouteWithChildren
   AuthedPlaylistsRoute: typeof AuthedPlaylistsRoute
   AuthedSecurityRoute: typeof AuthedSecurityRoute
   AuthedSettingsRoute: typeof AuthedSettingsRouteWithChildren
@@ -1936,6 +2129,7 @@ interface AuthedRouteChildren {
 const AuthedRouteChildren: AuthedRouteChildren = {
   AuthedFollowingRoute: AuthedFollowingRoute,
   AuthedLikesRoute: AuthedLikesRoute,
+  AuthedMessagesRoute: AuthedMessagesRouteWithChildren,
   AuthedPlaylistsRoute: AuthedPlaylistsRoute,
   AuthedSecurityRoute: AuthedSecurityRoute,
   AuthedSettingsRoute: AuthedSettingsRouteWithChildren,
@@ -1980,10 +2174,12 @@ const rootRouteChildren: RootRouteChildren = {
   ApiExtensionEpisodesRoute: ApiExtensionEpisodesRoute,
   ApiExtensionShowsRoute: ApiExtensionShowsRoute,
   ApiLiveAuthRoute: ApiLiveAuthRoute,
+  ApiMeEventsRoute: ApiMeEventsRoute,
   ApiMobileContinueListeningRoute: ApiMobileContinueListeningRoute,
   ApiMobileFollowsRoute: ApiMobileFollowsRoute,
   ApiMobileHomeRoute: ApiMobileHomeRoute,
   ApiMobileMeRoute: ApiMobileMeRoute,
+  ApiMobileMessagingRoute: ApiMobileMessagingRoute,
   ApiMobileThemeRoute: ApiMobileThemeRoute,
   ApiTrackedLinksTokenRoute: ApiTrackedLinksTokenRoute,
   ApiTraefikConfigRoute: ApiTraefikConfigRoute,
@@ -2002,6 +2198,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiMobileAuthSignOutRoute: ApiMobileAuthSignOutRoute,
   ApiMobileAuthTwoFactorRoute: ApiMobileAuthTwoFactorRoute,
   ApiMobileChatIdRoute: ApiMobileChatIdRoute,
+  ApiMobileDirectMessagesIdRoute: ApiMobileDirectMessagesIdRoute,
   ApiMobileNotificationsDeviceRoute: ApiMobileNotificationsDeviceRoute,
   ApiMobileNotificationsShowsRoute: ApiMobileNotificationsShowsRoute,
   ApiMobileShowsShowIdRoute: ApiMobileShowsShowIdRoute,
@@ -2009,6 +2206,7 @@ const rootRouteChildren: RootRouteChildren = {
   EmbedUserShowEpisodeRoute: EmbedUserShowEpisodeRoute,
   ApiMobileEpisodesIndexRoute: ApiMobileEpisodesIndexRoute,
   ApiMobileLiveIndexRoute: ApiMobileLiveIndexRoute,
+  ApiMobileMessagesIndexRoute: ApiMobileMessagesIndexRoute,
   ApiMobileNotificationsIndexRoute: ApiMobileNotificationsIndexRoute,
   ApiMobileShowsIndexRoute: ApiMobileShowsIndexRoute,
   ApiEpisodesIdHlsSplatRoute: ApiEpisodesIdHlsSplatRoute,
@@ -2022,10 +2220,12 @@ const rootRouteChildren: RootRouteChildren = {
   ApiMobileEpisodesIdPositionRoute: ApiMobileEpisodesIdPositionRoute,
   ApiMobileEpisodesIdRetryRoute: ApiMobileEpisodesIdRetryRoute,
   ApiMobileEpisodesIdWaveformRoute: ApiMobileEpisodesIdWaveformRoute,
+  ApiMobileMessagesIdReadRoute: ApiMobileMessagesIdReadRoute,
   ApiShowsShowIdLiveEventsRoute: ApiShowsShowIdLiveEventsRoute,
   ApiMobileCommentsIdIndexRoute: ApiMobileCommentsIdIndexRoute,
   ApiMobileEpisodesIdIndexRoute: ApiMobileEpisodesIdIndexRoute,
   ApiMobileLiveShowIdIndexRoute: ApiMobileLiveShowIdIndexRoute,
+  ApiMobileMessagesIdIndexRoute: ApiMobileMessagesIdIndexRoute,
   ApiMobileLiveShowIdHlsSplatRoute: ApiMobileLiveShowIdHlsSplatRoute,
   ApiShowsShowIdLiveHlsSplatRoute: ApiShowsShowIdLiveHlsSplatRoute,
 }

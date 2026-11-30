@@ -5,6 +5,8 @@ import { notFound, redirect } from '@tanstack/react-router'
 import { createServerFn } from '@tanstack/react-start'
 import { getRequest } from '@tanstack/react-start/server'
 import { z } from 'zod'
+import { messageButtonFor } from '~/server/messages.server'
+import { presenceOf } from '~/server/presence.server'
 import { episodePageSchema, episodePageSize } from '~/lib/episode-pages'
 import { toDomainPath } from '~/lib/custom-domain'
 import { openGraphImage } from '~/lib/images'
@@ -71,6 +73,9 @@ export const fetchUserProfile = createServerFn({ method: 'GET' })
       // Sanitised when saved; again here, as it's rendered as HTML.
       description: sanitizeDescription(profile.description),
       isYou: userId === id,
+      // Only signed-in people see whether they're online, or can message them.
+      online: userId ? ((await presenceOf([id]))[id] ?? false) : null,
+      messaging: await messageButtonFor(userId, id),
       shows: await listUserShows(userId, id),
       playlists: await listPublicPlaylists(id),
     }

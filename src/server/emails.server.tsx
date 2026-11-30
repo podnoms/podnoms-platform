@@ -349,3 +349,35 @@ export function liveEmail(
     footer: <NotificationFooter settingsLink={settingsLink} />,
   }
 }
+
+// Unread direct messages the user hasn't seen for a while (see
+// message-notifications.server.ts): who from, with the latest of each.
+export function unreadMessagesEmail(
+  conversations: { senderName: string; excerpt: string; count: number }[],
+  inboxLink: string | null,
+  settingsLink: string | null,
+  siteName: string,
+): EmailMessage {
+  const first = conversations[0]!
+  const subject =
+    conversations.length === 1
+      ? `${first.senderName} sent you ${first.count === 1 ? 'a message' : plural(first.count, 'message')}`
+      : `New messages from ${plural(conversations.length, 'person')} on ${siteName}`.replace('persons', 'people')
+  return {
+    subject,
+    preview: conversations.map((conversation) => conversation.senderName).join(', '),
+    content: (
+      <>
+        <EmailHeading>{subject}</EmailHeading>
+        {conversations.map((conversation, index) => (
+          <EmailText key={index}>
+            <strong>{conversation.senderName}</strong>
+            {conversation.count > 1 ? ` (${conversation.count})` : ''}: {conversation.excerpt}
+          </EmailText>
+        ))}
+        {inboxLink && <EmailButton href={inboxLink}>Read and reply</EmailButton>}
+      </>
+    ),
+    footer: <NotificationFooter settingsLink={settingsLink} />,
+  }
+}

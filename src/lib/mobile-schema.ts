@@ -64,7 +64,7 @@ export const mobileChatSchema = z
   .refine((message) => message.body || message.gif, { message: 'Write something first', path: ['body'] })
 
 // Which notifications the user gets on the app about the shows they follow.
-export const mobileNotificationPrefsSchema = z.object({ live: z.boolean(), newEpisodes: z.boolean() })
+export const mobileNotificationPrefsSchema = z.object({ live: z.boolean(), newEpisodes: z.boolean(), messages: z.boolean().optional() })
 
 export const mobileShowNotifySchema = z.object({ showId: z.string().min(1), notify: z.boolean() })
 
@@ -75,3 +75,7 @@ export const mobilePushDeviceSchema = z.object({
     .regex(/^Expo(nent)?PushToken\[[\w-]+\]$/)
     .nullable(),
 })
+
+// Direct messages (see messages.server.ts).
+export const mobileStartConversationSchema = z.object({ userId: z.string().min(1) })
+export const mobileBlockSchema = z.object({ userId: z.string().min(1), blocked: z.boolean() })

@@ -84,6 +84,7 @@ export const reservedUserSlugs = new Set([
   'login',
   'logout',
   'me',
+  'messages',
   'moderator',
   'official',
   'playlists',

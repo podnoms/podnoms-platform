@@ -21,6 +21,7 @@ export type NotificationKind =
   | 'blockedImage'
   | 'contentReport'
   | 'subscriptionLapsed'
+  | 'message'
 
 export type InboxItem = {
   kind: NotificationKind

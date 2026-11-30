@@ -731,10 +731,14 @@ describe('notifications', () => {
     expect(await get()).toEqual({
       live: true,
       newEpisodes: true,
+      messages: true,
       shows: [{ id: show.id, slug: 'followed', title: 'Followed', imageUrl: 'http://x/images/a.jpg', notify: true }],
     })
+    // Apps from before messages don't send `messages`, which is left as it is.
     const saved = await callRoute(NotificationsRoute, 'POST', request('/api/mobile/notifications', { token, method: 'POST', body: { live: false, newEpisodes: true } }))
-    expect(await saved.json()).toMatchObject({ live: false, newEpisodes: true })
+    expect(await saved.json()).toMatchObject({ live: false, newEpisodes: true, messages: true })
+    const off = await callRoute(NotificationsRoute, 'POST', request('/api/mobile/notifications', { token, method: 'POST', body: { live: false, newEpisodes: true, messages: false } }))
+    expect(await off.json()).toMatchObject({ messages: false })
     expect((await callRoute(NotificationsRoute, 'POST', request('/api/mobile/notifications', { token, method: 'POST', body: { live: 'no' } }))).status).toBe(400)
 
     expect((await mute(show.id, false)).status).toBe(204)

@@ -5,6 +5,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/com
 import { Field, FieldContent, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from '~/components/ui/field'
 import { Switch } from '~/components/ui/switch'
 import { DesktopNotifications } from '~/components/desktop-notifications'
+import { MessageNotificationSettings } from '~/components/message-notification-settings'
+import { fetchMessageNotificationPrefs } from '~/functions/messages'
 import { FollowedShowNotifications } from '~/components/followed-show-notifications'
 import { fetchNotificationPrefs, saveNotificationPrefs } from '~/functions/profile'
 import { fetchPushSettings } from '~/functions/push'
@@ -12,8 +14,8 @@ import { pageTitle } from '~/lib/branding'
 
 export const Route = createFileRoute('/_authed/settings/notifications')({
   loader: async () => {
-    const [prefs, push] = await Promise.all([fetchNotificationPrefs(), fetchPushSettings()])
-    return { ...prefs, push }
+    const [prefs, push, messages] = await Promise.all([fetchNotificationPrefs(), fetchPushSettings(), fetchMessageNotificationPrefs()])
+    return { ...prefs, push, messages }
   },
   head: ({ matches }) => ({ meta: [{ title: pageTitle(matches, 'Notifications · Settings') }] }),
   component: NotificationsPage,
@@ -115,6 +117,7 @@ function NotificationsPage() {
           </FieldGroup>
         </CardContent>
       </Card>
+      <MessageNotificationSettings prefs={prefs.messages} onChange={reload} />
       <DesktopNotifications settings={prefs.push} onChange={reload} />
       <FollowedShowNotifications follows={prefs.follows} onChange={reload} />
     </div>

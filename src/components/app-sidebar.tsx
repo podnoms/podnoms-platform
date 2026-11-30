@@ -1,6 +1,7 @@
 import { useMemo, useState, type MouseEvent } from 'react'
 import { Link, useLoaderData, useLocation } from '@tanstack/react-router'
 import { Icons } from '~/components/icons'
+import { useMessages } from '~/components/messages-provider'
 import { NewShowDialog } from '~/components/new-show-dialog'
 import {
   DropdownMenu,
@@ -22,6 +23,7 @@ import {
   SidebarInput,
   SidebarMenu,
   SidebarMenuButton,
+  SidebarMenuBadge,
   SidebarMenuItem,
   SidebarRail,
   useSidebar,
@@ -48,6 +50,7 @@ const libraryLinks = [
 export function AppSidebar() {
   const { shows: loaded, following, showSort, siteLinks } = useLoaderData({ from: '__root__' })
   const branding = useBranding()
+  const messages = useMessages()
   const [sort, setSort] = useState(showSort)
   const shows = useMemo(() => sortShows(loaded, sort), [loaded, sort])
   const pathname = useLocation({ select: (location) => location.pathname })
@@ -99,6 +102,15 @@ export function AppSidebar() {
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               ))}
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={pathname.startsWith('/messages')}>
+                  <Link to="/messages">
+                    <Icons.messages />
+                    Messages
+                  </Link>
+                </SidebarMenuButton>
+                {(messages?.unread ?? 0) > 0 && <SidebarMenuBadge>{messages!.unread}</SidebarMenuBadge>}
+              </SidebarMenuItem>
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>

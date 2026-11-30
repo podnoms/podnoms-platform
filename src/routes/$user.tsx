@@ -2,6 +2,8 @@ import { createFileRoute, Link } from '@tanstack/react-router'
 import { Icons } from '~/components/icons'
 import { PageSection } from '~/components/page-section'
 import { ShowGrid } from '~/components/show-card'
+import { MessageUserButton } from '~/components/message-user-button'
+import { PresenceDot } from '~/components/presence-dot'
 import { Avatar, AvatarFallback, AvatarImage } from '~/components/ui/avatar'
 import { ReportImageButton } from '~/components/report-image-button'
 import { Button } from '~/components/ui/button'
@@ -43,10 +45,13 @@ function ProfilePage() {
   return (
     <div className="mx-auto flex w-full max-w-page flex-col gap-8 p-4 md:p-6">
       <section className="flex flex-col gap-4 sm:flex-row sm:items-center">
-        <Avatar className="size-24">
-          {profile.image && <AvatarImage src={imageSrc(profile.image, 192)} alt="" />}
-          <AvatarFallback className="text-2xl">{initials(profile.name, null)}</AvatarFallback>
-        </Avatar>
+        <span className="relative w-fit shrink-0">
+          <Avatar className="size-24">
+            {profile.image && <AvatarImage src={imageSrc(profile.image, 192)} alt="" />}
+            <AvatarFallback className="text-2xl">{initials(profile.name, null)}</AvatarFallback>
+          </Avatar>
+          {profile.online !== null && <PresenceDot online={profile.online} className="top-1.5 right-1.5 size-4" />}
+        </span>
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <h1 className="text-2xl font-semibold tracking-tight">{profile.name ?? `@${profile.slug}`}</h1>
           {profile.name && <p className="text-muted-foreground">@{profile.slug}</p>}
@@ -56,6 +61,7 @@ function ProfilePage() {
             <Link to="/settings">Edit profile</Link>
           </Button>
         )}
+        {profile.messaging?.canMessage && <MessageUserButton userId={profile.id} />}
         {profile.image && !profile.isYou && <ReportImageButton targetKind="user" targetId={profile.id} />}
       </section>
 

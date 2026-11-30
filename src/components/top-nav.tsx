@@ -1,5 +1,6 @@
 import { DiscordLink } from '~/components/discord-link'
 import { DonateDialog } from '~/components/donate-dialog'
+import { MessagesButton } from '~/components/messages-button'
 import { ModeToggle } from '~/components/mode-toggle'
 import { NotificationsMenu } from '~/components/notifications-menu'
 import { SearchCommand } from '~/components/search-command'
@@ -18,6 +19,7 @@ export function TopNav() {
         <DiscordLink />
         <SearchCommand />
         <ModeToggle />
+        <MessagesButton />
         <NotificationsMenu />
         <UserMenu />
       </div>

@@ -244,6 +244,9 @@ describe('migrations', () => {
       'comment_like',
       'comment_mention',
       'content_report',
+      'conversation',
+      'conversation_member',
+      'direct_message',
       'episode',
       'episode_activity',
       'episode_comment',
@@ -268,6 +271,7 @@ describe('migrations', () => {
       'tag',
       'tracked_link',
       'user',
+      'user_block',
       'user_slug_alias',
     ])
     const { rows: auth } = await pg.query<{ tablename: string }>(`select tablename from pg_tables where schemaname = 'auth' order by 1`)

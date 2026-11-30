@@ -107,7 +107,7 @@ export function PublicEpisode({ page, standalone = false }: { page: EpisodePageD
     />
   )
   const more = !standalone && page.moreEpisodes.length > 0 && (
-    <MoreEpisodes show={show} episodes={page.moreEpisodes} beside={Boolean(notes || discussion)} />
+    <MoreEpisodes show={show} episodes={page.moreEpisodes} isOwner={isOwner} beside={Boolean(notes || discussion)} />
   )
 
   return (
@@ -295,14 +295,18 @@ export function PublicEpisode({ page, standalone = false }: { page: EpisodePageD
 // on the show's page.
 const moreOnNarrowScreens = 4
 
-// The show's other episodes, compact enough for the episode page's side column.
+// The show's other episodes, compact enough for the episode page's side column:
+// each with its artwork (or the show's), which plays it where it is, and its
+// title, which opens its page.
 function MoreEpisodes({
   show,
   episodes,
+  isOwner,
   beside,
 }: {
   show: EpisodePageData['show']
   episodes: EpisodePageData['moreEpisodes']
+  isOwner: boolean
   // In the side column, next to the notes and comments.
   beside: boolean
 }) {
@@ -311,35 +315,111 @@ function MoreEpisodes({
       aria-labelledby="more-episodes-heading"
       className={cn('flex min-w-0 flex-col gap-3', beside ? 'xl:col-start-2 xl:row-start-1' : 'xl:col-span-full')}
     >
-      <h2 id="more-episodes-heading" className="text-lg font-semibold text-balance">
-        More from {show.title}
-      </h2>
-      <ul className="flex flex-col divide-y rounded-lg border">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 id="more-episodes-heading" className="text-lg font-semibold">
+          More episodes
+        </h2>
+        <Link
+          to="/$user/$show"
+          params={showParams(show)}
+          className="flex shrink-0 items-center gap-0.5 text-sm text-muted-foreground hover:text-foreground"
+        >
+          See all
+          <Icons.chevronRight className="size-4" />
+        </Link>
+      </div>
+      <ul className="-mx-2 flex flex-col">
         {episodes.map((other, i) => (
-          <li key={other.id} className={i >= moreOnNarrowScreens ? 'max-xl:hidden' : undefined}>
-            <Link
-              to="/$user/$show/$episode"
-              params={episodeParams(show, other.slug)}
-              className="flex flex-col gap-0.5 px-4 py-3 text-sm hover:bg-muted/50"
-            >
-              <span className="line-clamp-2 font-medium">{other.title}</span>
-              <span className="text-xs text-muted-foreground tabular-nums">
-                {formatDate(other.publishedAt ?? other.createdAt)}
-                {other.durationSeconds != null && ` · ${formatClock(other.durationSeconds)}`}
-              </span>
-            </Link>
-          </li>
+          <MoreEpisode
+            key={other.id}
+            show={show}
+            episode={other}
+            isOwner={isOwner}
+            className={i >= moreOnNarrowScreens ? 'max-xl:hidden' : undefined}
+          />
         ))}
       </ul>
-      <Link
-        to="/$user/$show"
-        params={showParams(show)}
-        className="flex w-fit items-center gap-1 text-sm text-primary hover:underline"
-      >
-        All episodes
-        <Icons.chevronRight className="size-4" />
-      </Link>
     </aside>
+  )
+}
+
+function MoreEpisode({
+  show,
+  episode,
+  isOwner,
+  className,
+}: {
+  show: EpisodePageData['show']
+  episode: EpisodePageData['moreEpisodes'][number]
+  isOwner: boolean
+  className?: string
+}) {
+  const player = usePlayer()
+  const isCurrent = player.episode?.id === episode.id
+  const isPlaying = isCurrent && player.playing
+  const artwork = episode.imageUrl ?? show.imageUrl
+  const audioUrl = episode.audioUrl
+
+  function play() {
+    if (!audioUrl) return
+    player.play({
+      id: episode.id,
+      title: episode.title,
+      audioUrl,
+      imageUrl: artwork,
+      showTitle: show.title,
+      slug: episode.slug,
+      showSlug: show.slug,
+      ownerSlug: show.ownerSlug,
+      isOwner,
+      positionSeconds: null,
+    })
+  }
+
+  return (
+    <li className={cn('group/more relative flex items-center gap-3 rounded-lg p-2 hover:bg-muted/60', className)}>
+      <div className="relative size-14 shrink-0 overflow-hidden rounded-md bg-muted ring-1 ring-black/5">
+        {artwork ? (
+          <img src={imageSrc(artwork, 112)} alt="" loading="lazy" className="size-full object-cover" />
+        ) : (
+          <Icons.logo className="m-auto size-6 h-full text-muted-foreground" />
+        )}
+        {audioUrl && (
+          // Above the row's link, so it plays rather than opening the episode.
+          <button
+            type="button"
+            onClick={play}
+            className={cn(
+              'absolute inset-0 z-10 flex items-center justify-center bg-black/40 text-white opacity-0 transition-opacity',
+              'group-hover/more:opacity-100 focus-visible:opacity-100',
+              isCurrent && 'opacity-100',
+            )}
+          >
+            {isPlaying ? <Icons.pause className="size-5" /> : <Icons.play className="size-5 translate-x-px fill-current" />}
+            <span className="sr-only">
+              {isPlaying ? 'Pause' : 'Play'} {episode.title}
+            </span>
+          </button>
+        )}
+      </div>
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <Link
+          to="/$user/$show/$episode"
+          params={episodeParams(show, episode.slug)}
+          // Stretched over the whole row, so the row opens the episode.
+          className={cn(
+            'line-clamp-2 text-sm leading-snug font-medium after:absolute after:inset-0 after:rounded-lg',
+            isCurrent && 'text-primary',
+          )}
+        >
+          {episode.title}
+        </Link>
+        <span className="text-xs text-muted-foreground tabular-nums">
+          {formatDate(episode.publishedAt ?? episode.createdAt)}
+          {episode.durationSeconds != null && ` · ${formatClock(episode.durationSeconds)}`}
+        </span>
+      </div>
+    </li>
   )
 }
 

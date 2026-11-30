@@ -28,7 +28,7 @@ import { getSiteSettings } from '~/server/site-settings.server'
 // whoever's signed in to this one.
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
+  'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
   'Access-Control-Allow-Headers': 'Authorization, Content-Type',
   'Access-Control-Max-Age': '86400',
 }
@@ -357,6 +357,7 @@ export async function mobileNotificationSettings(request: Request, userId: strin
   return {
     live: prefs?.live ?? true,
     newEpisodes: prefs?.newEpisodes ?? true,
+    messages: prefs?.messages ?? true,
     shows: follows.map((follow) => ({
       id: follow.showId,
       slug: follow.slug,

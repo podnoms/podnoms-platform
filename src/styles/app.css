@@ -29,6 +29,8 @@
     --color-chart-2: var(--chart-2);
     --color-chart-1: var(--chart-1);
     --color-ring: var(--ring);
+    --color-online: var(--online);
+    --color-offline: var(--offline);
     --color-input: var(--input);
     --color-border: var(--border);
     --color-destructive: var(--destructive);
@@ -100,6 +102,9 @@
     --accent: oklch(0.5635 0.2408 260.8178);
     --accent-foreground: oklch(1.0000 0 0);
     --destructive: oklch(0 0 0);
+    /* The presence dots on avatars (see presence-dot.tsx); not part of themes. */
+    --online: oklch(0.65 0.17 150);
+    --offline: oklch(0.62 0.2 25);
     --border: oklch(0 0 0);
     --input: oklch(0 0 0);
     --ring: oklch(0.6489 0.2370 26.9728);
@@ -156,6 +161,8 @@
     --accent: oklch(0.6755 0.1765 252.2592);
     --accent-foreground: oklch(0 0 0);
     --destructive: oklch(1.0000 0 0);
+    --online: oklch(0.72 0.17 150);
+    --offline: oklch(0.68 0.19 25);
     --border: oklch(1.0000 0 0);
     --input: oklch(1.0000 0 0);
     --ring: oklch(0.7044 0.1872 23.1858);

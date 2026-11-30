@@ -11,7 +11,7 @@ import { mobileTokens, users } from '~/server/db/schema'
 import { logger } from '~/server/logger.server'
 
 // Which of the app's Android notification channels it goes in (its lib/notifications.ts).
-export type AppPushMessage = { title: string; body: string; path: string; channel: 'live' | 'episodes' }
+export type AppPushMessage = { title: string; body: string; path: string; channel: 'live' | 'episodes' | 'messages' }
 
 const sendUrl = 'https://exp.host/--/api/v2/push/send'
 const receiptsUrl = 'https://exp.host/--/api/v2/push/getReceipts'
@@ -75,7 +75,7 @@ export async function sendAppPush(userIds: string[], { title, body, path, channe
         data: { path },
         channelId: channel,
         sound: 'default',
-        priority: channel === 'live' ? 'high' : 'normal',
+        priority: channel === 'episodes' ? 'normal' : 'high',
         // Kept for a day if the device is offline, as desktop notifications are.
         ttl: 24 * 60 * 60,
       })),
@@ -101,13 +101,21 @@ export async function sendAppPush(userIds: string[], { title, body, path, channe
 // Which notifications the user gets on the app about the shows they follow.
 export async function getAppPushPrefs(userId: string) {
   const [prefs] = await db
-    .select({ live: users.appPushLive, newEpisodes: users.appPushNewEpisodes })
+    .select({ live: users.appPushLive, newEpisodes: users.appPushNewEpisodes, messages: users.appPushMessages })
     .from(users)
     .where(eq(users.id, userId))
     .limit(1)
   return prefs ?? null
 }
 
-export async function updateAppPushPrefs(userId: string, prefs: { live: boolean; newEpisodes: boolean }) {
-  await db.update(users).set({ appPushLive: prefs.live, appPushNewEpisodes: prefs.newEpisodes }).where(eq(users.id, userId))
+// `messages` is left as it is when not given (by app versions from before messages).
+export async function updateAppPushPrefs(userId: string, prefs: { live: boolean; newEpisodes: boolean; messages?: boolean }) {
+  await db
+    .update(users)
+    .set({
+      appPushLive: prefs.live,
+      appPushNewEpisodes: prefs.newEpisodes,
+      ...(prefs.messages !== undefined && { appPushMessages: prefs.messages }),
+    })
+    .where(eq(users.id, userId))
 }

@@ -29,6 +29,7 @@ const kindIcons: Record<NotificationKind, ComponentType<{ className?: string }>>
   subscriptionLapsed: Icons.warning,
   blockedImage: Icons.moderation,
   contentReport: Icons.report,
+  message: Icons.messages,
 }
 
 export function NotificationsMenu() {

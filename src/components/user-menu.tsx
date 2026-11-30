@@ -1,9 +1,12 @@
 import { Link, useRouteContext } from '@tanstack/react-router'
 import { Icons } from '~/components/icons'
+import { useMessages } from '~/components/messages-provider'
+import { PresenceDot } from '~/components/presence-dot'
 import { Avatar, AvatarFallback, AvatarImage } from '~/components/ui/avatar'
 import { Button } from '~/components/ui/button'
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
@@ -16,6 +19,7 @@ import { imageSrc } from '~/lib/images'
 
 export function UserMenu() {
   const { session } = useRouteContext({ from: '__root__' })
+  const messages = useMessages()
 
   if (!session) {
     return (
@@ -32,11 +36,13 @@ export function UserMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" className="rounded-full" aria-label="Account menu">
+        <Button variant="ghost" size="icon" className="relative rounded-full" aria-label="Account menu">
           <Avatar>
             {image && <AvatarImage src={imageSrc(image, 32)} alt="" />}
             <AvatarFallback>{initials(name, email)}</AvatarFallback>
           </Avatar>
+          {/* Green while others see them online: connected and not hiding it. */}
+          {messages && <PresenceDot online={messages.connected && !messages.appearOffline} />}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-56">
@@ -51,6 +57,20 @@ export function UserMenu() {
             Your profile
           </Link>
         </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link to="/messages">
+            <Icons.messages />
+            Messages
+          </Link>
+        </DropdownMenuItem>
+        {messages && (
+          <DropdownMenuCheckboxItem
+            checked={messages.appearOffline}
+            onCheckedChange={(checked) => void messages.setAppearOffline(checked === true).catch(() => {})}
+          >
+            Appear offline
+          </DropdownMenuCheckboxItem>
+        )}
         <DropdownMenuItem asChild>
           <Link to="/settings">
             <Icons.settings />
