@@ -8,7 +8,7 @@ import { Waveform } from '~/components/player/waveform'
 import { ShareButton } from '~/components/share-buttons'
 import { TagList } from '~/components/tag-list'
 import { Button } from '~/components/ui/button'
-import { formatClock, formatDate, formatRelative } from '~/lib/format'
+import { formatClock } from '~/lib/format'
 import { imageSrc } from '~/lib/images'
 import { episodeParams, shortPath, showParams, type ShowRef } from '~/lib/paths'
 import { showByline } from '~/lib/byline'
@@ -66,7 +66,6 @@ export function PublicEpisodeRow({
   const artwork = episode.imageUrl ?? showImageUrl
   const position = isCurrent ? player.currentTime : player.positionOf(episode.id, episode.positionSeconds)
   const duration = (isCurrent && player.duration) || episode.durationSeconds || 0
-  const published = episode.publishedAt ?? episode.createdAt
   const episodeLink = { to: '/$user/$show/$episode', params: episodeParams(show, episode.slug) } as const
 
   function play(startAt?: number) {
@@ -125,29 +124,22 @@ export function PublicEpisodeRow({
             </Button>
           )}
           <div className="flex min-w-0 flex-col">
-            <p className="truncate text-sm text-muted-foreground">
-              {withShow && (
-                <>
-                  <Separated>
-                    <Link
-                      to="/$user"
-                      params={{ user: show.ownerSlug }}
-                      className="font-medium text-foreground/80 hover:text-foreground hover:underline"
-                    >
-                      {showByline({ credit: show.credit ?? null, ownerSlug: show.ownerSlug })}
-                    </Link>
-                  </Separated>
-                  <Separated>
-                    <Link to="/$user/$show" params={showParams(show)} className="hover:text-foreground hover:underline">
-                      {showTitle}
-                    </Link>
-                  </Separated>
-                </>
-              )}
-              <time dateTime={published.toISOString()} title={formatDate(published)} suppressHydrationWarning>
-                {formatRelative(published)}
-              </time>
-            </p>
+            {withShow && (
+              <p className="truncate text-sm text-muted-foreground">
+                <Separated>
+                  <Link
+                    to="/$user"
+                    params={{ user: show.ownerSlug }}
+                    className="font-medium text-foreground/80 hover:text-foreground hover:underline"
+                  >
+                    {showByline({ credit: show.credit ?? null, ownerSlug: show.ownerSlug })}
+                  </Link>
+                </Separated>
+                <Link to="/$user/$show" params={showParams(show)} className="hover:text-foreground hover:underline">
+                  {showTitle}
+                </Link>
+              </p>
+            )}
             <h3 className="truncate text-base font-semibold sm:text-lg">
               <Link {...episodeLink} className={cn('hover:underline', isCurrent && 'text-primary')}>
                 {episode.title}
