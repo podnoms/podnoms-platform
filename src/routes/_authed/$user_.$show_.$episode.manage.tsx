@@ -279,6 +279,7 @@ function EpisodePage() {
               duration={duration}
               position={position}
               onSeek={seek}
+              showTimes
               markers={loaded.comments.map((comment) => ({
                 id: comment.id,
                 seconds: comment.atSeconds,
@@ -299,10 +300,13 @@ function EpisodePage() {
               onValueChange={([seconds]) => seconds !== undefined && seek(seconds)}
             />
           )}
-          <div className="flex justify-between text-xs text-muted-foreground tabular-nums">
-            <span>{formatClock(position)}</span>
-            <span>{duration ? formatClock(duration) : '--:--'}</span>
-          </div>
+          {/* With a waveform, the times are on it. */}
+          {!waveform && (
+            <div className="flex justify-between text-xs text-muted-foreground tabular-nums">
+              <span>{formatClock(position)}</span>
+              <span>{duration ? formatClock(duration) : '--:--'}</span>
+            </div>
+          )}
           {/* Comments are read, written and answered on the public page. */}
           <Link
             to="/$user/$show/$episode"

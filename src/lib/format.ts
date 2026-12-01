@@ -23,6 +23,15 @@ export function formatClock(totalSeconds: number) {
   return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`
 }
 
+// 47m 52s · 1h 4m 18s
+export function formatHms(totalSeconds: number) {
+  const seconds = Math.max(0, Math.floor(totalSeconds))
+  const h = Math.floor(seconds / 3600)
+  const m = Math.floor((seconds % 3600) / 60)
+  const s = seconds % 60
+  return h ? `${h}h ${m}m ${s}s` : m ? `${m}m ${s}s` : `${s}s`
+}
+
 // 45 min · 2 h 5 min
 export function formatLength(totalSeconds: number) {
   const minutes = Math.max(1, Math.round(totalSeconds / 60))

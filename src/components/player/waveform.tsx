@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type P
 import { cn } from 'cn'
 import { Icons } from '~/components/icons'
 import { Avatar, AvatarFallback, AvatarImage } from '~/components/ui/avatar'
-import { formatClock } from '~/lib/format'
+import { formatClock, formatHms } from '~/lib/format'
 import { imageSrc } from '~/lib/images'
 import { resample } from '~/lib/waveform'
 
@@ -20,6 +20,12 @@ export const waveformSizes = {
   compact: { barsHeight: 40, reflectionHeight: 14 },
   mini: { barsHeight: 32, reflectionHeight: 0 },
 }
+
+// The elapsed time and length labels (showTimes): the page's own surface,
+// a little see-through over the bars, with a hairline edge, so they suit the
+// theme in light and dark while still standing out against the waveform.
+const timeTag =
+  'pointer-events-none absolute -translate-y-full rounded-sm border border-border/60 bg-background/80 px-1 text-[11px] leading-4 font-semibold tabular-nums shadow-xs backdrop-blur-sm'
 
 const tones = {
   primary: { played: 'fill-primary', hover: 'fill-primary/40' },
@@ -40,6 +46,7 @@ export function Waveform({
   onSeek,
   markers = [],
   onComment,
+  showTimes = false,
   size = 'default',
   tone = 'primary',
   className,
@@ -51,6 +58,9 @@ export function Waveform({
   onSeek: (seconds: number) => void
   markers?: WaveformMarker[]
   onComment?: (seconds: number) => void
+  // Labels the elapsed time and the length on the waveform itself, at its
+  // left and right ends, sitting on the baseline (as SoundCloud does).
+  showTimes?: boolean
   size?: keyof typeof waveformSizes
   // The played part's colour: the theme's primary, or its foreground where
   // primary would be too loud (the player bar).
@@ -226,6 +236,22 @@ export function Waveform({
         >
           <Icons.add className="size-3.5" strokeWidth={3} />
         </div>
+      )}
+      {showTimes && duration > 0 && (
+        <>
+          <span
+            className={cn(timeTag, 'left-0 text-primary')}
+            style={{ top: barsHeight }}
+          >
+            {formatClock(position)}
+          </span>
+          <span
+            className={cn(timeTag, 'right-0 text-muted-foreground')}
+            style={{ top: barsHeight }}
+          >
+            {formatHms(duration)}
+          </span>
+        </>
       )}
       {hover !== null && duration > 0 && (
         <div

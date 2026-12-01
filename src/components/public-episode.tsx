@@ -201,6 +201,7 @@ export function PublicEpisode({ page, standalone = false }: { page: EpisodePageD
                 duration={duration}
                 position={position}
                 onSeek={seek}
+                showTimes
                 onComment={commentable ? setCommentAt : undefined}
                 markers={
                   commentable
@@ -246,10 +247,13 @@ export function PublicEpisode({ page, standalone = false }: { page: EpisodePageD
             onValueChange={([seconds]) => seconds !== undefined && seek(seconds)}
           />
         )}
-        <div className="flex justify-between text-xs text-muted-foreground tabular-nums">
-          <span>{formatClock(position)}</span>
-          <span>{duration ? formatClock(duration) : '--:--'}</span>
-        </div>
+        {/* With a waveform, the times are on it. */}
+        {!waveform && (
+          <div className="flex justify-between text-xs text-muted-foreground tabular-nums">
+            <span>{formatClock(position)}</span>
+            <span>{duration ? formatClock(duration) : '--:--'}</span>
+          </div>
+        )}
       </section>
 
       {(notes || discussion || more) && (

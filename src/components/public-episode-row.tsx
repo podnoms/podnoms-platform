@@ -164,16 +164,19 @@ export function PublicEpisodeRow({
               duration={duration}
               position={position}
               onSeek={seek}
+              showTimes
               className="min-w-0 flex-1"
             />
           ) : (
-            // Waveforms are made just after processing; until then, a plain bar.
-            <div className="h-1 min-w-0 flex-1 overflow-hidden rounded-full bg-muted">
-              <div className="h-full bg-primary" style={{ width: `${duration ? Math.min(1, position / duration) * 100 : 0}%` }} />
-            </div>
-          )}
-          {duration > 0 && (
-            <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{formatClock(duration)}</span>
+            <>
+              {/* Waveforms are made just after processing; until then, a plain bar. */}
+              <div className="h-1 min-w-0 flex-1 overflow-hidden rounded-full bg-muted">
+                <div className="h-full bg-primary" style={{ width: `${duration ? Math.min(1, position / duration) * 100 : 0}%` }} />
+              </div>
+              {duration > 0 && (
+                <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{formatClock(duration)}</span>
+              )}
+            </>
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
