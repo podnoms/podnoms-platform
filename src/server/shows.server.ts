@@ -96,7 +96,7 @@ export async function movedShow(ref: ShowRef): Promise<ShowRef | null> {
 export const showAuthor = sql<string | null>`coalesce(nullif(trim(${shows.author}), ''), nullif(trim(${users.name}), ''))`
 
 // Who the site's pages say a show is by: the author the owner has given it,
-// if any, else (see showByline) their @slug, never their account name.
+// if any, else their @slug (not shown for now: see showByline).
 export const showCredit = sql<string | null>`nullif(trim(${shows.author}), '')`
 
 // The show's own artwork, or else its newest ready episode's, as on the

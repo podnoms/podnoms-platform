@@ -3,13 +3,13 @@ import { Link } from '@tanstack/react-router'
 import { showByline } from '~/lib/byline'
 
 // "by <author>", linking to the profile of the show's owner, who made it on
-// the site: the author they've given the show, else their @slug (see showByline).
+// the site: their @slug (see showByline).
 export function AuthorLink({ credit, slug }: { credit: string | null; slug: string }) {
   return (
     <>
       by{' '}
       <Link to="/$user" params={{ user: slug }} className="text-foreground/80 hover:text-foreground hover:underline">
-        {showByline({ credit, ownerSlug: slug })}
+        {showByline({ ownerSlug: slug })}
       </Link>
     </>
   )

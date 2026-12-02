@@ -4,7 +4,7 @@ import { Icons } from '~/components/icons'
 import { Avatar, AvatarFallback, AvatarImage } from '~/components/ui/avatar'
 import { formatClock, formatHms } from '~/lib/format'
 import { imageSrc } from '~/lib/images'
-import { resample } from '~/lib/waveform'
+import { fitBars } from '~/lib/waveform'
 
 // A point to mark on the waveform, shown as a tiny avatar: its image, or the
 // fallback text (such as initials) without one.
@@ -89,7 +89,7 @@ export function Waveform({
   }, [])
 
   const bars = useMemo(
-    () => resample(values, Math.floor((width + barGap) / (barWidth + barGap))),
+    () => fitBars(values, Math.floor((width + barGap) / (barWidth + barGap))),
     [values, width],
   )
 

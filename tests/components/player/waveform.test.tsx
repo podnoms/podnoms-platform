@@ -41,9 +41,10 @@ describe('Waveform', () => {
     expect(upper.match(/M/g)).toHaveLength(100)
   })
 
-  it('draws every bar when there are fewer than fit', () => {
+  it('stretches the bars across the width when there are fewer than fit', () => {
+    // So the played part, measured across the whole width, matches the bars.
     const { slider } = renderWaveform({ values: [0, 255, 128] })
-    expect(slider.querySelector('path')!.getAttribute('d')!.match(/M/g)).toHaveLength(3)
+    expect(slider.querySelector('path')!.getAttribute('d')!.match(/M/g)).toHaveLength(100)
   })
 
   it.each([

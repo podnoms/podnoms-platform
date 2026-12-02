@@ -132,7 +132,7 @@ export function PublicEpisodeRow({
                     params={{ user: show.ownerSlug }}
                     className="font-medium text-foreground/80 hover:text-foreground hover:underline"
                   >
-                    {showByline({ credit: show.credit ?? null, ownerSlug: show.ownerSlug })}
+                    {showByline(show)}
                   </Link>
                 </Separated>
                 <Link to="/$user/$show" params={showParams(show)} className="hover:text-foreground hover:underline">
