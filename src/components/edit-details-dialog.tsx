@@ -1,4 +1,5 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useId, useState, type FormEvent, type ReactNode } from 'react'
+import { Icons } from '~/components/icons'
 import { ImageField, imageIdToSave, type ImageValue } from '~/components/image-field'
 import { RichTextEditor } from '~/components/rich-text-editor'
 import { PaidFeatureNotice, usePaidAccess } from '~/components/paid-feature-notice'
@@ -46,7 +47,8 @@ export type DetailsChange = {
   private?: boolean
 }
 
-// Edits the title, artwork, description and tags of a show or an episode.
+// Edits the title, artwork, description and tags of a show in a dialog. An
+// episode's are edited on its own page, with the same form (DetailsForm).
 export function EditDetailsDialog({
   open,
   onOpenChange,
@@ -93,21 +95,31 @@ export function EditDetailsDialog({
   )
 }
 
-function DetailsForm({
+// The details form, in a dialog (with Cancel and Save, closing once saved) or,
+// `onPage`, as a section of a page that stays open, saying when it's saved.
+export function DetailsForm({
   details,
   maxTitleLength,
   imageContext,
   addressHint,
   onSave,
   onSaved,
+  onPage = false,
+  disabled = false,
 }: {
   details: Details
   maxTitleLength: number
   imageContext?: string
   addressHint?: ReactNode
   onSave: (change: DetailsChange) => Promise<string | void>
-  onSaved: () => void
+  onSaved?: () => void
+  onPage?: boolean
+  // While the details can't be changed, such as while a link's are being fetched.
+  disabled?: boolean
 }) {
+  const formId = useId()
+  // What was last saved, so a page can say "Saved" until something changes.
+  const [savedAs, setSavedAs] = useState<string | null>(null)
   const [title, setTitle] = useState(details.title)
   const [descriptionHtml, setDescriptionHtml] = useState(details.description ?? '')
   const [image, setImage] = useState<ImageValue>({ kind: 'keep' })
@@ -123,6 +135,9 @@ function DetailsForm({
   const privacyChanged = details.private !== undefined && isPrivate !== details.private
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string>()
+
+  const current = JSON.stringify([title, descriptionHtml, tags, slug, isPrivate])
+  const saved = savedAs === current && image.kind === 'keep'
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -147,7 +162,10 @@ function DetailsForm({
         ...(privacyChanged && { private: isPrivate }),
       })
       if (refused) return setError(refused)
-      onSaved()
+      // The saved image is now the details' own.
+      setImage({ kind: 'keep' })
+      setSavedAs(current)
+      onSaved?.()
     } catch {
       setError('Something went wrong saving your changes. Please try again.')
     } finally {
@@ -157,8 +175,8 @@ function DetailsForm({
 
   return (
     <>
-      <form id="edit-details" onSubmit={onSubmit} className="min-w-0">
-        <div className="flex flex-col gap-6 sm:flex-row">
+      <form id={formId} onSubmit={onSubmit} className="min-w-0">
+        <fieldset disabled={disabled} className="flex min-w-0 flex-col gap-6 sm:flex-row">
           <Field className="w-auto shrink-0">
             <FieldLabel htmlFor="details-image">Artwork</FieldLabel>
             <ImageField
@@ -240,17 +258,32 @@ function DetailsForm({
               </>
             )}
             {error && <FieldError>{error}</FieldError>}
+            {onPage && (
+              <div className="flex items-center justify-end gap-3">
+                {saved && (
+                  <span role="status" className="flex items-center gap-1 text-sm text-muted-foreground">
+                    <Icons.check className="size-4" />
+                    Saved
+                  </span>
+                )}
+                <Button type="submit" disabled={disabled || pending || image.kind === 'uploading'}>
+                  Save details
+                </Button>
+              </div>
+            )}
           </FieldGroup>
-        </div>
+        </fieldset>
       </form>
-      <DialogFooter>
-        <DialogClose asChild>
-          <Button variant="outline">Cancel</Button>
-        </DialogClose>
-        <Button type="submit" form="edit-details" disabled={pending || image.kind === 'uploading'}>
-          Save
-        </Button>
-      </DialogFooter>
+      {!onPage && (
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button variant="outline">Cancel</Button>
+          </DialogClose>
+          <Button type="submit" form={formId} disabled={pending || image.kind === 'uploading'}>
+            Save
+          </Button>
+        </DialogFooter>
+      )}
     </>
   )
 }

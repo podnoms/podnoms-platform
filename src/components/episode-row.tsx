@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { Link, useRouter } from '@tanstack/react-router'
-import { EditDetailsDialog } from '~/components/edit-details-dialog'
 import { EpisodeProgress, stageLabels } from '~/components/episode-progress'
 import { Icons } from '~/components/icons'
 import { usePlayer } from '~/components/player/player-provider'
@@ -31,7 +30,6 @@ import {
   dismissMyEpisodeError,
   retryMyEpisode,
   setMyEpisodePrivacy,
-  updateMyEpisode,
 } from '~/functions/shows'
 import { formatClock, formatDate, hostname, pluralise } from '~/lib/format'
 import { imageSrc } from '~/lib/images'
@@ -76,7 +74,6 @@ export function EpisodeRow({
   const router = useRouter()
   const player = usePlayer()
   const [confirmDelete, setConfirmDelete] = useState(false)
-  const [editing, setEditing] = useState(false)
   const [replacingAudio, setReplacingAudio] = useState(false)
   const [busy, setBusy] = useState(false)
 
@@ -219,10 +216,6 @@ export function EpisodeRow({
                 Manage episode
               </Link>
             </DropdownMenuItem>
-            <DropdownMenuItem disabled={inProgress} onSelect={() => setEditing(true)}>
-              <Icons.edit />
-              Edit episode
-            </DropdownMenuItem>
             {(episode.status === 'ready' || episode.status === 'failed') && (
               <DropdownMenuItem disabled={episode.replacing} onSelect={() => setReplacingAudio(true)}>
                 <Icons.replaceAudio />
@@ -289,15 +282,6 @@ export function EpisodeRow({
           <p className="text-sm text-destructive">{episode.error ?? 'Something went wrong downloading this episode.'}</p>
         </ItemFooter>
       )}
-      <EditDetailsDialog
-        open={editing}
-        onOpenChange={setEditing}
-        heading="Edit episode"
-        description={`An episode of ${showTitle}.`}
-        details={{ title: episode.title, description: episode.description, imageUrl: episode.imageUrl }}
-        maxTitleLength={200}
-        onSave={(change) => run(() => updateMyEpisode({ data: { id: episode.id, ...change } }))}
-      />
       <ReplaceAudioDialog
         episodeId={episode.id}
         failed={episode.status === 'failed'}

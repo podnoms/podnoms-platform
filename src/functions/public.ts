@@ -33,6 +33,7 @@ import { getPublicShow, servedShowTheme } from '~/server/shows.server'
 import { sanitizeDescription } from '~/server/rich-text.server'
 import { getEpisodeTags, getShowTags, withEpisodeTags } from '~/server/tags-store.server'
 import { getPublicProfile, movedUser } from '~/server/users.server'
+import { listTracklist } from '~/server/tracklist.server'
 import { readWaveform, withWaveforms } from '~/server/waveforms.server'
 
 async function visitor() {
@@ -161,12 +162,13 @@ async function episodePage(key: ShowRef | { id: string }, episodeSlug: string) {
   const { userId: ownerId, feedKey, theme, ...show } = found.show
   const { episode } = found
   const artwork = episode.imageUrl ?? show.imageUrl
-  const [waveform, comments, episodeTags, showTags, moreEpisodes] = await Promise.all([
+  const [waveform, comments, episodeTags, showTags, moreEpisodes, tracks] = await Promise.all([
     readWaveform(episode.id),
     listComments(episode.id, userId),
     getEpisodeTags(episode.id),
     getShowTags(show.id),
     listNeighbouringEpisodes({ ...episode, showId: show.id }),
+    listTracklist(episode.id),
   ])
   return {
     show: { ...show, tags: showTags },
@@ -180,6 +182,7 @@ async function episodePage(key: ShowRef | { id: string }, episodeSlug: string) {
     // The owner's theme for the show's pages, if they've given it one.
     theme: await servedShowTheme(ownerId, theme),
     comments,
+    tracks,
     // For GIFs in comments: the provider and its public key, or null without one.
     gifs: gifConfig(),
     // The episodes either side of this one, for "More from" the show.

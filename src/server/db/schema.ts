@@ -1030,6 +1030,29 @@ export const trackedLinks = pgTable(
   (table) => [uniqueIndex('tracked_link_token_idx').on(table.token), index('tracked_link_episodeId_idx').on(table.episodeId)],
 )
 
+// An episode's tracklist, in the order its owner put it (see tracklist.server.ts).
+// Optional: most episodes that aren't mixes have none. Times are seconds into
+// the episode; either may be unknown, and a track without an end runs until
+// the next one starts.
+export const episodeTracks = pgTable(
+  'episode_track',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    episodeId: text('episodeId')
+      .notNull()
+      .references(() => episodes.id, { onDelete: 'cascade' }),
+    position: integer('position').notNull(),
+    artist: text('artist'),
+    title: text('title').notNull(),
+    startSeconds: integer('startSeconds'),
+    endSeconds: integer('endSeconds'),
+    createdAt: timestamp('createdAt', { mode: 'date', withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index('episode_track_episodeId_position_idx').on(table.episodeId, table.position)],
+)
+
 // Reports of an image on the site (see reports.server.ts): a show's or
 // episode's artwork, or a profile picture.
 export const contentReports = pgTable(

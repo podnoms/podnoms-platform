@@ -70,6 +70,7 @@ import {
 import { sanitizeDescription } from '~/server/rich-text.server'
 import { getProfile } from '~/server/users.server'
 import { listTrackedLinks } from '~/server/tracked-links.server'
+import { listTracklist } from '~/server/tracklist.server'
 import { getEpisodeTags, getShowTags } from '~/server/tags-store.server'
 import { backfillWaveforms, readWaveform } from '~/server/waveforms.server'
 import { backfillHls } from '~/server/hls.server'
@@ -173,13 +174,14 @@ export const fetchMyEpisode = createServerFn({ method: 'GET' })
     const found = await getEpisode(userId, data.show.toLowerCase(), data.episode)
     if (!found) throw notFound()
     const { episode, show } = found
-    const [waveform, trackedLinks, episodeTags, showTags, comments] = await Promise.all([
+    const [waveform, trackedLinks, episodeTags, showTags, comments, tracks] = await Promise.all([
       episode.status === 'ready' ? readWaveform(episode.id) : null,
       listTrackedLinks(userId, episode.id),
       getEpisodeTags(episode.id),
       getShowTags(show.id),
       // Shown on its public page; here, marked on the waveform and counted.
       episode.status === 'ready' ? listComments(episode.id, userId) : [],
+      listTracklist(episode.id),
     ])
     const site = publicUrl(getRequest())
     return {
@@ -200,6 +202,7 @@ export const fetchMyEpisode = createServerFn({ method: 'GET' })
         text: mentionsAsText(comment.body, comment.mentions) || 'GIF',
       })),
       commentCount: comments.reduce((sum, comment) => sum + 1 + comment.replies.length, 0),
+      tracks,
       // The short link to the standalone page listeners are sent to; only
       // reachable once the episode's ready.
       shortUrl: new URL(shortPath(episode.shortSlug), site).toString(),
