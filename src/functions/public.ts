@@ -33,6 +33,7 @@ import { getPublicShow, servedShowTheme } from '~/server/shows.server'
 import { sanitizeDescription } from '~/server/rich-text.server'
 import { getEpisodeTags, getShowTags, withEpisodeTags } from '~/server/tags-store.server'
 import { getPublicProfile, movedUser } from '~/server/users.server'
+import { trackIdEnabled } from '~/server/track-id.server'
 import { listTracklist } from '~/server/tracklist.server'
 import { readWaveform, withWaveforms } from '~/server/waveforms.server'
 
@@ -179,6 +180,8 @@ async function episodePage(key: ShowRef | { id: string }, episodeSlug: string) {
       description: sanitizeDescription(episode.description),
     },
     isOwner: userId === ownerId,
+    // The owner's Tune ID button, when the fingerprint service is set up.
+    canTuneId: userId === ownerId && trackIdEnabled(),
     // The owner's theme for the show's pages, if they've given it one.
     theme: await servedShowTheme(ownerId, theme),
     comments,

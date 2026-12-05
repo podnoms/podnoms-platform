@@ -61,6 +61,7 @@ import { Route as ApiMobileHomeRouteImport } from './routes/api/mobile/home'
 import { Route as ApiMobileMeRouteImport } from './routes/api/mobile/me'
 import { Route as ApiMobileMessagingRouteImport } from './routes/api/mobile/messaging'
 import { Route as ApiMobileThemeRouteImport } from './routes/api/mobile/theme'
+import { Route as ApiTrackIdPrintsRouteImport } from './routes/api/track-id/prints'
 import { Route as ApiTrackedLinksTokenRouteImport } from './routes/api/tracked-links/$token'
 import { Route as ApiTraefikConfigRouteImport } from './routes/api/traefik/config'
 import { Route as FontsFamilyFileRouteImport } from './routes/fonts.$family.$file'
@@ -373,6 +374,11 @@ const ApiMobileMessagingRoute = ApiMobileMessagingRouteImport.update({
 const ApiMobileThemeRoute = ApiMobileThemeRouteImport.update({
   id: '/api/mobile/theme',
   path: '/api/mobile/theme',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiTrackIdPrintsRoute = ApiTrackIdPrintsRouteImport.update({
+  id: '/api/track-id/prints',
+  path: '/api/track-id/prints',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiTrackedLinksTokenRoute = ApiTrackedLinksTokenRouteImport.update({
@@ -701,6 +707,7 @@ export interface FileRoutesByFullPath {
   '/api/mobile/me': typeof ApiMobileMeRoute
   '/api/mobile/messaging': typeof ApiMobileMessagingRoute
   '/api/mobile/theme': typeof ApiMobileThemeRoute
+  '/api/track-id/prints': typeof ApiTrackIdPrintsRoute
   '/api/tracked-links/$token': typeof ApiTrackedLinksTokenRoute
   '/api/traefik/config': typeof ApiTraefikConfigRoute
   '/fonts/$family/$file': typeof FontsFamilyFileRoute
@@ -802,6 +809,7 @@ export interface FileRoutesByTo {
   '/api/mobile/me': typeof ApiMobileMeRoute
   '/api/mobile/messaging': typeof ApiMobileMessagingRoute
   '/api/mobile/theme': typeof ApiMobileThemeRoute
+  '/api/track-id/prints': typeof ApiTrackIdPrintsRoute
   '/api/tracked-links/$token': typeof ApiTrackedLinksTokenRoute
   '/api/traefik/config': typeof ApiTraefikConfigRoute
   '/fonts/$family/$file': typeof FontsFamilyFileRoute
@@ -907,6 +915,7 @@ export interface FileRoutesById {
   '/api/mobile/me': typeof ApiMobileMeRoute
   '/api/mobile/messaging': typeof ApiMobileMessagingRoute
   '/api/mobile/theme': typeof ApiMobileThemeRoute
+  '/api/track-id/prints': typeof ApiTrackIdPrintsRoute
   '/api/tracked-links/$token': typeof ApiTrackedLinksTokenRoute
   '/api/traefik/config': typeof ApiTraefikConfigRoute
   '/fonts/$family/$file': typeof FontsFamilyFileRoute
@@ -1012,6 +1021,7 @@ export interface FileRouteTypes {
     | '/api/mobile/me'
     | '/api/mobile/messaging'
     | '/api/mobile/theme'
+    | '/api/track-id/prints'
     | '/api/tracked-links/$token'
     | '/api/traefik/config'
     | '/fonts/$family/$file'
@@ -1113,6 +1123,7 @@ export interface FileRouteTypes {
     | '/api/mobile/me'
     | '/api/mobile/messaging'
     | '/api/mobile/theme'
+    | '/api/track-id/prints'
     | '/api/tracked-links/$token'
     | '/api/traefik/config'
     | '/fonts/$family/$file'
@@ -1217,6 +1228,7 @@ export interface FileRouteTypes {
     | '/api/mobile/me'
     | '/api/mobile/messaging'
     | '/api/mobile/theme'
+    | '/api/track-id/prints'
     | '/api/tracked-links/$token'
     | '/api/traefik/config'
     | '/fonts/$family/$file'
@@ -1311,6 +1323,7 @@ export interface RootRouteChildren {
   ApiMobileMeRoute: typeof ApiMobileMeRoute
   ApiMobileMessagingRoute: typeof ApiMobileMessagingRoute
   ApiMobileThemeRoute: typeof ApiMobileThemeRoute
+  ApiTrackIdPrintsRoute: typeof ApiTrackIdPrintsRoute
   ApiTrackedLinksTokenRoute: typeof ApiTrackedLinksTokenRoute
   ApiTraefikConfigRoute: typeof ApiTraefikConfigRoute
   FontsFamilyFileRoute: typeof FontsFamilyFileRoute
@@ -1724,6 +1737,13 @@ declare module '@tanstack/react-router' {
       path: '/api/mobile/theme'
       fullPath: '/api/mobile/theme'
       preLoaderRoute: typeof ApiMobileThemeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/track-id/prints': {
+      id: '/api/track-id/prints'
+      path: '/api/track-id/prints'
+      fullPath: '/api/track-id/prints'
+      preLoaderRoute: typeof ApiTrackIdPrintsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/tracked-links/$token': {
@@ -2181,6 +2201,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiMobileMeRoute: ApiMobileMeRoute,
   ApiMobileMessagingRoute: ApiMobileMessagingRoute,
   ApiMobileThemeRoute: ApiMobileThemeRoute,
+  ApiTrackIdPrintsRoute: ApiTrackIdPrintsRoute,
   ApiTrackedLinksTokenRoute: ApiTrackedLinksTokenRoute,
   ApiTraefikConfigRoute: ApiTraefikConfigRoute,
   FontsFamilyFileRoute: FontsFamilyFileRoute,

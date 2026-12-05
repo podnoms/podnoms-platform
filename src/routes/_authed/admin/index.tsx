@@ -3,6 +3,7 @@ import { createFileRoute, Link, notFound, useNavigate, useRouter } from '@tansta
 import { z } from 'zod'
 import { AdminModeration } from '~/components/admin-moderation'
 import { AdminShows } from '~/components/admin-shows'
+import { AdminTrackId } from '~/components/admin-track-id'
 import { BrandingSettings } from '~/components/branding-settings'
 import { Icons } from '~/components/icons'
 import { ThemeSettings } from '~/components/theme-settings'
@@ -59,7 +60,17 @@ import { pageTitle, useBranding } from '~/lib/branding'
 import { paidGraceDays, paidPlanName } from '~/lib/subscriptions'
 import { emailSettingsSchema, siteSettingsSchema } from '~/lib/site-settings-schema'
 
-const adminTabs = z.enum(['downloads', 'users', 'shows', 'moderation', 'email', 'branding', 'theme', 'subscriptions'])
+const adminTabs = z.enum([
+  'downloads',
+  'users',
+  'shows',
+  'moderation',
+  'email',
+  'branding',
+  'theme',
+  'subscriptions',
+  'tune-id',
+])
 type AdminTab = z.infer<typeof adminTabs>
 
 export const Route = createFileRoute('/_authed/admin/')({
@@ -124,6 +135,7 @@ function AdminPage() {
           <TabsTrigger value="branding">Branding</TabsTrigger>
           <TabsTrigger value="theme">Theme</TabsTrigger>
           <TabsTrigger value="subscriptions">Subscriptions</TabsTrigger>
+          <TabsTrigger value="tune-id">Tune ID</TabsTrigger>
         </TabsList>
         <TabsContent value="downloads" className="flex flex-col gap-6 pt-4">
           {!overview.jobsRunning && (
@@ -160,6 +172,9 @@ function AdminPage() {
         </TabsContent>
         <TabsContent value="subscriptions" className="flex flex-col gap-6 pt-4">
           <AdminSubscriptions />
+        </TabsContent>
+        <TabsContent value="tune-id" className="flex flex-col gap-6 pt-4">
+          <AdminTrackId trackId={overview.trackId} />
         </TabsContent>
       </Tabs>
     </div>

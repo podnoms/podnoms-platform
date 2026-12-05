@@ -6,11 +6,12 @@ import { EpisodeComments, WaveformCommentBox } from '~/components/episode-commen
 import { Icons } from '~/components/icons'
 import { LikeButton } from '~/components/like-button'
 import { ReportImageButton } from '~/components/report-image-button'
+import { TuneIdDialog } from '~/components/tune-id-dialog'
 import { usePlayer } from '~/components/player/player-provider'
 import { Waveform } from '~/components/player/waveform'
 import { EmbedButton, ShareButton } from '~/components/share-buttons'
 import { TagList } from '~/components/tag-list'
-import { Tracklist } from '~/components/tracklist'
+import { NowPlayingTrack, Tracklist } from '~/components/tracklist'
 import { Button } from '~/components/ui/button'
 import { Popover, PopoverAnchor, PopoverContent } from '~/components/ui/popover'
 import { Slider } from '~/components/ui/slider'
@@ -40,6 +41,9 @@ export function PublicEpisode({ page, standalone = false }: { page: EpisodePageD
   const [comments, setComments] = useState(page.comments)
   // Another episode, or a reload, brings its own.
   useEffect(() => setComments(page.comments), [page.comments])
+  // Where the owner asked Tune ID about, while its dialog is open.
+  const [tuneIdAt, setTuneIdAt] = useState<number | null>(null)
+  const canTuneId = page.canTuneId && !standalone && !onDomain
   // Where the listener clicked the waveform's comment band, while its box is open.
   const [commentAt, setCommentAt] = useState<number | null>(null)
 
@@ -92,7 +96,24 @@ export function PublicEpisode({ page, standalone = false }: { page: EpisodePageD
     </section>
   )
   const tracklist = !standalone && page.tracks.length > 0 && (
-    <Tracklist tracks={page.tracks} position={position} playing={isPlaying} onSeek={seek} />
+    <Tracklist
+      tracks={page.tracks}
+      position={position}
+      playing={isPlaying}
+      onSeek={seek}
+      action={
+        // The owner edits it on the manage page, opened at the editor.
+        isOwner &&
+        !onDomain && (
+          <Button variant="ghost" size="sm" asChild>
+            <Link to="/$user/$show/$episode/manage" params={episodeParams(show, episode.slug)} hash="tracklist-heading">
+              <Icons.edit />
+              Edit
+            </Link>
+          </Button>
+        )
+      }
+    />
   )
   const discussion = commentable && (
     <EpisodeComments
@@ -254,6 +275,28 @@ export function PublicEpisode({ page, standalone = false }: { page: EpisodePageD
             <span>{formatClock(position)}</span>
             <span>{duration ? formatClock(duration) : '--:--'}</span>
           </div>
+        )}
+        {(page.tracks.length > 0 || canTuneId) && (
+          <div className="flex min-h-7 items-center gap-2">
+            <div className="min-w-0 flex-1">
+              <NowPlayingTrack tracks={page.tracks} position={position} playing={isPlaying} />
+            </div>
+            {canTuneId && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-7 shrink-0 px-2 text-xs text-muted-foreground"
+                title={`Identify what's playing at ${formatClock(position)}`}
+                onClick={() => setTuneIdAt(position)}
+              >
+                <Icons.tuneId />
+                Tune ID
+              </Button>
+            )}
+          </div>
+        )}
+        {canTuneId && (
+          <TuneIdDialog episodeId={episode.id} seconds={tuneIdAt} onOpenChange={(open) => !open && setTuneIdAt(null)} />
         )}
       </section>
 

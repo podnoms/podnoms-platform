@@ -42,10 +42,15 @@ export function uploadFile<T>(url: string, file: File, onProgress?: (percent: nu
 export const uploadPartBytes = 50 * 1024 * 1024
 const attemptsPerPart = 3
 
-// Sends the file to /api/uploads in parts of uploadPartBytes, so large files
-// get past Cloudflare, sending a part again if its request fails along the way.
-// Resolves with the response to the last part.
-export function uploadFileInParts<T>(file: File, onProgress?: (percent: number) => void, partBytes = uploadPartBytes) {
+// Sends the file to /api/uploads (or `url`, which takes parts the same way) in
+// parts of uploadPartBytes, so large files get past Cloudflare, sending a part
+// again if its request fails along the way. `filename` is sent with each part,
+// the file's own name unless given. Resolves with the response to the last part.
+export function uploadFileInParts<T>(
+  file: File,
+  onProgress?: (percent: number) => void,
+  { partBytes = uploadPartBytes, url = '/api/uploads', filename = file.name } = {},
+) {
   let current: { abort: () => void } | null = null
   let aborted = false
 
@@ -54,12 +59,12 @@ export function uploadFileInParts<T>(file: File, onProgress?: (percent: number) 
     let offset = 0
     for (;;) {
       const end = Math.min(offset + partBytes, file.size)
-      const params = new URLSearchParams({ filename: file.name, size: String(file.size), offset: String(offset) })
+      const params = new URLSearchParams({ filename, size: String(file.size), offset: String(offset) })
       if (uploadId) params.set('uploadId', uploadId)
       for (let attempt = 1; ; attempt++) {
         if (aborted) throw new DOMException('Upload cancelled', 'AbortError')
         const request = send<T & { uploadId: string; received?: number }>(
-          `/api/uploads?${params}`,
+          `${url}?${params}`,
           file.slice(offset, end),
           (loaded) => onProgress?.(percentOf(offset + loaded, file.size)),
         )

@@ -4,6 +4,7 @@ import { getRequest } from '@tanstack/react-start/server'
 import { z } from 'zod'
 import { imageModerationSchema } from '~/lib/image-moderation'
 import { resolveReportSchema } from '~/lib/report-schema'
+import { tuneIdEngineSchema } from '~/lib/track-id'
 import {
   complimentaryAccessSchema,
   emailSettingsSchema,
@@ -20,6 +21,7 @@ import {
   saveEmailSettings,
   saveImageModeration,
   saveSiteSettings,
+  saveTuneIdEngine,
   sendTestEmail,
   setUserChannelLimit,
   setUserDisabled,
@@ -30,6 +32,7 @@ import { getAdminUserDetail } from '~/server/admin-users.server'
 import { getSession } from '~/server/auth.server'
 import { resolveReport } from '~/server/reports.server'
 import { setComplimentaryAccess } from '~/server/subscriptions.server'
+import { trackIdLibrary } from '~/server/track-id.server'
 import { isAdmin } from '~/server/users.server'
 
 async function requireAdmin() {
@@ -133,3 +136,16 @@ export const resolveAdminReport = createServerFn({ method: 'POST' })
     if (!result) throw notFound()
     return result
   })
+
+export const saveAdminTuneIdEngine = createServerFn({ method: 'POST' })
+  .validator(tuneIdEngineSchema)
+  .handler(async ({ data }) => {
+    await requireAdmin()
+    await saveTuneIdEngine(data.engine)
+  })
+
+// Tune ID's library on its own, to follow an upload being added to the index.
+export const fetchAdminTrackIdLibrary = createServerFn({ method: 'GET' }).handler(async () => {
+  await requireAdmin()
+  return trackIdLibrary()
+})

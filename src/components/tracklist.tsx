@@ -1,31 +1,38 @@
+import type { ReactNode } from 'react'
 import { Icons } from '~/components/icons'
 import { formatClock } from '~/lib/format'
-import { currentTrackIndex, type Track } from '~/lib/tracklist'
+import { currentTrackIndex, trackName, type Track } from '~/lib/tracklist'
 import { cn } from '~/lib/utils'
 
 // An episode's tracklist as listeners see it, under the show notes: each
 // track's start time plays from there, and the track playing is marked.
+// `action` sits beside the heading: the owner's way to edit it.
 export function Tracklist({
   tracks,
   position,
   playing,
   onSeek,
+  action,
 }: {
   tracks: Track[]
   // Where the listener is in this episode, and whether it's playing.
   position: number
   playing: boolean
   onSeek: (seconds: number) => void
+  action?: ReactNode
 }) {
   // Only marked while it plays (or is paused part way), not before it's started.
   const current = position > 0 || playing ? currentTrackIndex(tracks, position) : null
 
   return (
     <section className="flex flex-col gap-3" aria-labelledby="tracklist-heading">
-      <h2 id="tracklist-heading" className="flex items-center gap-2 text-lg font-semibold">
-        <Icons.tracklist className="size-5 text-muted-foreground" />
-        Tracklist
-      </h2>
+      <div className="flex max-w-prose items-center justify-between gap-2">
+        <h2 id="tracklist-heading" className="flex items-center gap-2 text-lg font-semibold">
+          <Icons.tracklist className="size-5 text-muted-foreground" />
+          Tracklist
+        </h2>
+        {action}
+      </div>
       <ol className="-mx-2 flex max-w-prose flex-col">
         {tracks.map((track, index) => {
           const isCurrent = index === current
@@ -40,7 +47,7 @@ export function Tracklist({
                 <button
                   type="button"
                   onClick={() => onSeek(track.startSeconds!)}
-                  className="w-16 shrink-0 text-left text-sm text-primary tabular-nums hover:underline"
+                  className="w-16 shrink-0 rounded-sm text-left text-sm text-primary tabular-nums outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50"
                   title={`Play from ${formatClock(track.startSeconds)}`}
                 >
                   {formatClock(track.startSeconds)}
@@ -61,5 +68,23 @@ export function Tracklist({
         })}
       </ol>
     </section>
+  )
+}
+
+// Under an episode's waveform, quietly: the artist and title of the track at
+// the player's position, while it plays or is paused part way. In a gap
+// between two tracks, where nothing's known, it says so; before the first
+// track, after the last or without times, it's left out.
+export function NowPlayingTrack({ tracks, position, playing }: { tracks: Track[]; position: number; playing: boolean }) {
+  const starts = tracks.flatMap((track) => (track.startSeconds == null ? [] : [track.startSeconds]))
+  if (starts.length === 0 || !(position > 0 || playing) || position < Math.min(...starts)) return null
+  const index = currentTrackIndex(tracks, position)
+  if (index === null && position >= Math.max(...starts)) return null
+  const track = index === null ? null : tracks[index]!
+
+  return (
+    <p className="truncate text-xs text-muted-foreground" aria-live="polite">
+      {track ? trackName(track) : 'Unknown'}
+    </p>
   )
 }
