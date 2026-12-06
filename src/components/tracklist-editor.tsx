@@ -37,6 +37,7 @@ import {
   parseClock,
   parseTracklistText,
   trackFieldMaxLength,
+  gapMiddle,
   tracklistRows,
   type Track,
   type TrackInput,
@@ -105,10 +106,22 @@ export function useTracklistDraft(tracks: SavedTrack[]) {
     setSavedFrom(saved)
     setRows(saved)
   }
+
+  // Closes the Unknown gap before rows[before]: the track before it ends, and
+  // this one starts, at `at`.
+  function removeGap(before: number, at: number) {
+    const time = formatClock(at)
+    setRows((current) =>
+      current.map((row, index) =>
+        index === before - 1 ? { ...row, end: time } : index === before ? { ...row, start: time } : row,
+      ),
+    )
+  }
+
   function update(key: string, change: Partial<Row>) {
     setRows((current) => current.map((row) => (row.key === key ? { ...row, ...change } : row)))
   }
-  return { saved, rows, setRows, update, selected, setSelected }
+  return { saved, rows, setRows, update, removeGap, selected, setSelected }
 }
 
 export type TracklistDraft = ReturnType<typeof useTracklistDraft>
@@ -143,7 +156,7 @@ export function TracklistEditor({
   position: number | null
   onSaved: () => Promise<void>
 }) {
-  const { saved, rows, setRows, update, selected, setSelected } = draft
+  const { saved, rows, setRows, update, removeGap, selected, setSelected } = draft
   // Admins can add tracks they name to Tune ID's library; on by default for
   // ones added here.
   const admin = useRouteContext({ from: '__root__' }).session?.user.isAdmin ?? false
@@ -306,6 +319,7 @@ export function TracklistEditor({
                         endSeconds={entry.endSeconds}
                         disabled={rows.length >= maxTracks}
                         onAdd={() => insert(entry.before, entry.startSeconds)}
+                        onRemove={() => removeGap(entry.before, gapMiddle(entry.startSeconds, entry.endSeconds))}
                       />
                     )
                   }
@@ -607,11 +621,13 @@ function Gap({
   endSeconds,
   disabled,
   onAdd,
+  onRemove,
 }: {
   startSeconds: number
   endSeconds: number
   disabled: boolean
   onAdd: () => void
+  onRemove: () => void
 }) {
   return (
     <li className="flex items-center gap-2 bg-muted/30 py-1 pr-3 pl-[4.5rem] text-sm text-muted-foreground">
@@ -621,6 +637,18 @@ function Gap({
       <Button variant="ghost" size="sm" className="ml-auto h-7" disabled={disabled} onClick={onAdd}>
         <Icons.add />
         Add a track here
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        className="text-muted-foreground hover:text-destructive"
+        title="Remove"
+        onClick={onRemove}
+      >
+        <Icons.delete />
+        <span className="sr-only">
+          Remove the unknown stretch at {formatClock(startSeconds)}
+        </span>
       </Button>
     </li>
   )

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { currentTrackIndex, parseClock, tracklistRows, clipTimes, parseTracklistText, trackSchema } from '~/lib/tracklist'
+import { currentTrackIndex, parseClock, tracklistRows, clipTimes, gapMiddle, parseTracklistText, trackSchema } from '~/lib/tracklist'
 
 describe('parseClock', () => {
   it('reads m:ss, mm:ss and h:mm:ss', () => {
@@ -107,5 +107,17 @@ describe('clipTimes', () => {
     expect(clipTimes([track(1200)], 0, 3600.7)).toEqual({ startSeconds: 1200, endSeconds: 3600 })
     expect(clipTimes([track(1200)], 0, null)).toBeNull()
     expect(clipTimes(tracks, 3, 3600)).toBeNull()
+  })
+})
+
+describe('gapMiddle', () => {
+  it('closes a gap at its middle, so both tracks meet there', () => {
+    expect(gapMiddle(600, 630)).toBe(615)
+    expect(gapMiddle(600, 631)).toBe(616)
+    const tracks = [
+      { startSeconds: 0, endSeconds: gapMiddle(600, 630) },
+      { startSeconds: gapMiddle(600, 630), endSeconds: null },
+    ]
+    expect(tracklistRows(tracks).map((row) => row.kind)).toEqual(['track', 'track'])
   })
 })

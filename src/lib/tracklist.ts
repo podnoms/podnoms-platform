@@ -117,6 +117,13 @@ export function tracklistRows<T extends Pick<Track, 'startSeconds' | 'endSeconds
   return rows
 }
 
+// Where an Unknown gap is closed up, as identifying closes a transition
+// (bridgeTransitions): the track before plays until its middle, the next one
+// from there.
+export function gapMiddle(startSeconds: number, endSeconds: number): number {
+  return Math.round((startSeconds + endSeconds) / 2)
+}
+
 // The stretch of the episode a track plays in, for adding it to Tune ID: from
 // its start to its end, or else the next track's start, or else the end of the
 // episode. Null without a start.
