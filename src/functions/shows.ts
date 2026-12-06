@@ -70,7 +70,7 @@ import {
 import { sanitizeDescription } from '~/server/rich-text.server'
 import { getProfile } from '~/server/users.server'
 import { listTrackedLinks } from '~/server/tracked-links.server'
-import { listTracklist } from '~/server/tracklist.server'
+import { listOwnTracklist } from '~/server/tracklist.server'
 import { getEpisodeTags, getShowTags } from '~/server/tags-store.server'
 import { backfillWaveforms, readWaveform } from '~/server/waveforms.server'
 import { backfillHls } from '~/server/hls.server'
@@ -181,7 +181,7 @@ export const fetchMyEpisode = createServerFn({ method: 'GET' })
       getShowTags(show.id),
       // Shown on its public page; here, marked on the waveform and counted.
       episode.status === 'ready' ? listComments(episode.id, userId) : [],
-      listTracklist(episode.id),
+      listOwnTracklist(episode.id),
     ])
     const site = publicUrl(getRequest())
     return {

@@ -60,7 +60,7 @@ export class TrackIdError extends Error {
 // The ready episode (the owner's, if `ownerId` is given), with the path of its
 // audio inside MEDIA_DIR as the service is given it: its master as it came, or
 // its MP3 for episodes made before masters were kept.
-async function episodeFile(episodeId: string, ownerId?: string) {
+export async function episodeFile(episodeId: string, ownerId?: string) {
   if (!config.url) throw new TrackIdError('Track identification isn’t set up')
   const [episode] = await db
     .select({ id: episodes.id, status: episodes.status, durationSeconds: episodes.durationSeconds })

@@ -16,6 +16,7 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
+import { useRouteContext } from '@tanstack/react-router'
 import { Icons } from '~/components/icons'
 import { Button } from '~/components/ui/button'
 import {
@@ -39,18 +40,35 @@ import {
   tracklistRows,
   type Track,
   type TrackInput,
+  type TuneIdState,
 } from '~/lib/tracklist'
 import { cn } from '~/lib/utils'
 
-// A row being edited: times are kept as typed until it's saved.
-export type Row = { key: string; artist: string; title: string; start: string; end: string }
+// A row being edited: times are kept as typed until it's saved. `tuneId` is
+// an admin's choice to add it to Tune ID's library; its state and error are
+// as saved.
+export type Row = {
+  key: string
+  artist: string
+  title: string
+  start: string
+  end: string
+  tuneId: boolean
+  tuneIdState?: TuneIdState | null
+  tuneIdError?: string | null
+}
 
-const toRow = (track: TrackInput): Row => ({
+type SavedTrack = Track & { tuneIdState?: TuneIdState | null; tuneIdError?: string | null }
+
+const toRow = (track: TrackInput & Partial<SavedTrack>): Row => ({
   key: crypto.randomUUID(),
   artist: track.artist ?? '',
   title: track.title,
   start: track.startSeconds == null ? '' : formatClock(track.startSeconds),
   end: track.endSeconds == null ? '' : formatClock(track.endSeconds),
+  tuneId: track.tuneId ?? false,
+  tuneIdState: track.tuneIdState ?? null,
+  tuneIdError: track.tuneIdError ?? null,
 })
 
 type RowProblem = Partial<Record<'title' | 'start' | 'end', string>>
@@ -68,13 +86,16 @@ function check(row: Row, duration: number | null): { track: TrackInput | null; p
     problem.end = 'Has to be after the start'
   else if (endSeconds !== null && duration && endSeconds > duration + 1) problem.end = 'After the episode ends'
   if (Object.keys(problem).length) return { track: null, problem }
-  return { track: { artist: row.artist.trim() || null, title: row.title.trim(), startSeconds, endSeconds }, problem }
+  return {
+    track: { artist: row.artist.trim() || null, title: row.title.trim(), startSeconds, endSeconds, tuneId: row.tuneId },
+    problem,
+  }
 }
 
 // The tracklist being edited, shared by the editor and the handles on the
 // waveform (TrackRegions): its rows, and the one being worked on, whose start
 // and end the waveform shows handles for.
-export function useTracklistDraft(tracks: Track[]) {
+export function useTracklistDraft(tracks: SavedTrack[]) {
   const saved = useMemo(() => tracks.map(toRow), [tracks])
   const [rows, setRows] = useState<Row[]>(saved)
   const [selected, setSelected] = useState<string | null>(null)
@@ -123,6 +144,9 @@ export function TracklistEditor({
   onSaved: () => Promise<void>
 }) {
   const { saved, rows, setRows, update, selected, setSelected } = draft
+  // Admins can add tracks they name to Tune ID's library; on by default for
+  // ones added here.
+  const admin = useRouteContext({ from: '__root__' }).session?.user.isAdmin ?? false
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [showProblems, setShowProblems] = useState(false)
@@ -140,7 +164,8 @@ export function TracklistEditor({
     [rows, position],
   )
   const valid = checked.every((result) => result.track)
-  const strip = (list: Row[]) => JSON.stringify(list.map(({ key: _, ...row }) => row))
+  const strip = (list: Row[]) =>
+    JSON.stringify(list.map(({ key: _, tuneIdState: _state, tuneIdError: _error, ...row }) => row))
   const dirty = strip(rows) !== strip(saved)
 
   const sensors = useSensors(
@@ -167,7 +192,11 @@ export function TracklistEditor({
     const seconds = position ?? from ?? null
     const start = seconds !== null ? formatClock(seconds) : ''
     const key = crypto.randomUUID()
-    setRows((current) => [...current.slice(0, at), { key, artist: '', title: '', start, end: '' }, ...current.slice(at)])
+    setRows((current) => [
+      ...current.slice(0, at),
+      { key, artist: '', title: '', start, end: '', tuneId: admin },
+      ...current.slice(at),
+    ])
     setSelected(key)
     setFocusRow(key)
   }
@@ -251,7 +280,12 @@ export function TracklistEditor({
       {rows.length > 0 && (
         <div className="flex flex-col rounded-xl border bg-card">
           {/* Column labels for wide screens; on narrow ones each field has a placeholder. */}
-          <div className="hidden grid-cols-[2rem_1.5rem_minmax(0,1fr)_minmax(0,1.4fr)_8.5rem_6rem_4rem] gap-2 border-b px-3 py-2 text-xs font-medium text-muted-foreground md:grid">
+          <div
+            className={cn(
+              'hidden gap-2 border-b px-3 py-2 text-xs font-medium text-muted-foreground md:grid',
+              admin ? rowColumns.admin : rowColumns.owner,
+            )}
+          >
             <span />
             <span>#</span>
             <span>Artist</span>
@@ -288,6 +322,7 @@ export function TracklistEditor({
                       onSelect={() => setSelected(row.key)}
                       position={position}
                       onChange={(change) => update(row.key, change)}
+                      admin={admin}
                       onInsert={
                         rows.length < maxTracks
                           ? () => insert(index + 1, draftTracks([row])[0]!.endSeconds)
@@ -339,7 +374,7 @@ export function TracklistEditor({
         onOpenChange={setPasting}
         hasTracks={rows.length > 0}
         onPaste={(pasted, mode) => {
-          const added = pasted.map(toRow)
+          const added = pasted.map((track) => toRow({ ...track, tuneId: admin }))
           setRows((current) => (mode === 'replace' ? added : [...current, ...added]).slice(0, maxTracks))
           setPasting(false)
         }}
@@ -348,8 +383,26 @@ export function TracklistEditor({
   )
 }
 
+// The row's columns on wide screens, with room for admins' Tune ID button.
+const rowColumns = {
+  owner: 'md:grid-cols-[2rem_1.5rem_minmax(0,1fr)_minmax(0,1.4fr)_8.5rem_6rem_4rem]',
+  admin: 'md:grid-cols-[2rem_1.5rem_minmax(0,1fr)_minmax(0,1.4fr)_8.5rem_6rem_6rem]',
+}
+
+const tuneIdTitle = (row: Row) =>
+  !row.tuneId
+    ? 'Add to Tune ID'
+    : row.tuneIdState === 'added'
+      ? 'In Tune ID'
+      : row.tuneIdState === 'pending'
+        ? 'Being added to Tune ID'
+        : row.tuneIdState === 'failed'
+          ? 'Not added to Tune ID'
+          : 'Added to Tune ID when saved'
+
 function TrackRow({
   row,
+  admin,
   index,
   problem,
   position,
@@ -361,6 +414,8 @@ function TrackRow({
   onRemove,
 }: {
   row: Row
+  // Whether it can be added to Tune ID's library.
+  admin: boolean
   index: number
   problem: RowProblem
   // The track being worked on, whose handles the waveform shows; focusing a row selects it.
@@ -380,6 +435,7 @@ function TrackRow({
   const id = useId()
   const label = `track ${index + 1}`
   const messages = [problem.title, problem.start, problem.end].filter(Boolean)
+  const tuneIdFailed = row.tuneId && row.tuneIdState === 'failed'
 
   // "90" or "1:5:3" tidied to how times are shown once it's left.
   function tidy(field: 'start' | 'end') {
@@ -402,7 +458,13 @@ function TrackRow({
         isDragging && 'z-10 rounded-lg shadow-lg ring-1 ring-border',
       )}
     >
-      <div className="grid grid-cols-[2rem_1.5rem_minmax(0,1fr)_4rem] items-center gap-2 md:grid-cols-[2rem_1.5rem_minmax(0,1fr)_minmax(0,1.4fr)_8.5rem_6rem_4rem]">
+      <div
+        className={cn(
+          'grid items-center gap-2',
+          admin ? 'grid-cols-[2rem_1.5rem_minmax(0,1fr)_6rem]' : 'grid-cols-[2rem_1.5rem_minmax(0,1fr)_4rem]',
+          admin ? rowColumns.admin : rowColumns.owner,
+        )}
+      >
         <button
           type="button"
           ref={setActivatorNodeRef}
@@ -486,6 +548,22 @@ function TrackRow({
           />
         </div>
         <div className="flex justify-end max-md:col-start-4 max-md:row-start-1">
+          {admin && (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-pressed={row.tuneId}
+              className={cn(
+                row.tuneId ? 'text-primary' : 'text-muted-foreground',
+                tuneIdFailed && 'text-destructive',
+              )}
+              title={tuneIdTitle(row)}
+              onClick={() => onChange({ tuneId: !row.tuneId })}
+            >
+              <Icons.tuneId className={cn(row.tuneId && row.tuneIdState !== 'added' && 'opacity-60')} />
+              <span className="sr-only">Add {label} to Tune ID</span>
+            </Button>
+          )}
           {onInsert && (
             <Button
               variant="ghost"
@@ -514,6 +592,9 @@ function TrackRow({
         <p id={`${id}-problems`} className="ml-[4.5rem] text-xs text-destructive">
           {messages.join(' · ')}
         </p>
+      )}
+      {tuneIdFailed && row.tuneIdError && (
+        <p className="ml-[4.5rem] text-xs text-destructive">Not added to Tune ID: {row.tuneIdError}</p>
       )}
     </li>
   )
