@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bridgeTransitions, transitionReachSeconds } from '~/lib/track-id'
+import { bridgeTransitions, minUnknownSeconds, transitionReachSeconds } from '~/lib/track-id'
 import { currentTrackIndex } from '~/lib/tracklist'
 
 const span = (startSeconds: number | null, endSeconds: number | null) => ({ startSeconds, endSeconds })
@@ -21,6 +21,16 @@ describe('bridgeTransitions', () => {
     expect(currentTrackIndex(tracks, 360)).toBe(0)
     expect(currentTrackIndex(tracks, 500)).toBeNull()
     expect(currentTrackIndex(tracks, 640)).toBe(1)
+  })
+
+  it('closes a gap that would leave less than a minute unknown at its middle', () => {
+    const gap = 2 * transitionReachSeconds + minUnknownSeconds - 1
+    expect(bridgeTransitions([span(0, 100), span(100 + gap, 600)])).toEqual([
+      span(0, 100 + Math.floor(gap / 2)),
+      span(100 + Math.floor(gap / 2), 600),
+    ])
+    const [before, after] = bridgeTransitions([span(0, 100), span(100 + gap + 1, 600)])
+    expect(after!.startSeconds - before!.endSeconds!).toBe(minUnknownSeconds)
   })
 
   it('leaves overlaps, open ends and the tracks it was given alone', () => {

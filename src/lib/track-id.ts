@@ -21,11 +21,15 @@ export const printsLibraryNameMaxLength = 200
 // only matches a track where it plays on its own, so a mix's transitions come
 // out as gaps between tracks.
 export const transitionReachSeconds = 75
+// What's left in the middle of a longer gap is only shown as unknown when it's
+// at least this long; anything shorter is a long transition, not a track.
+export const minUnknownSeconds = 60
 
 // Found tracks with the gaps between them closed up to `transitionReachSeconds`
 // from each side: a gap that short is a transition, split at its middle (the
-// outgoing track until halfway, then the incoming one), while a longer one
-// keeps its middle, where something that wasn't found is playing. Tracks are
+// outgoing track until halfway, then the incoming one), as is one that would
+// leave less than `minUnknownSeconds` between them, while a longer one keeps
+// its middle, where something that wasn't found is playing. Tracks are
 // in the order they play, as identifying gives them.
 export function bridgeTransitions<T extends { startSeconds: number | null; endSeconds: number | null }>(
   tracks: T[],
@@ -37,7 +41,7 @@ export function bridgeTransitions<T extends { startSeconds: number | null; endSe
     if (before.endSeconds == null || after.startSeconds == null) continue
     const gap = after.startSeconds - before.endSeconds
     if (gap <= 0) continue
-    const reach = Math.min(gap / 2, transitionReachSeconds)
+    const reach = gap - 2 * transitionReachSeconds < minUnknownSeconds ? gap / 2 : transitionReachSeconds
     before.endSeconds += Math.floor(reach)
     after.startSeconds -= Math.ceil(reach)
   }
