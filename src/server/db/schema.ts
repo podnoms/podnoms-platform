@@ -1030,6 +1030,82 @@ export const trackedLinks = pgTable(
   (table) => [uniqueIndex('tracked_link_token_idx').on(table.token), index('tracked_link_episodeId_idx').on(table.episodeId)],
 )
 
+// An episode's tracklist, in the order its owner put it (see tracklist.server.ts).
+// Optional: most episodes that aren't mixes have none. Times are seconds into
+// the episode; either may be unknown, and a track without an end runs until
+// the next one starts.
+export const episodeTracks = pgTable(
+  'episode_track',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    episodeId: text('episodeId')
+      .notNull()
+      .references(() => episodes.id, { onDelete: 'cascade' }),
+    position: integer('position').notNull(),
+    artist: text('artist'),
+    title: text('title').notNull(),
+    startSeconds: integer('startSeconds'),
+    endSeconds: integer('endSeconds'),
+    createdAt: timestamp('createdAt', { mode: 'date', withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index('episode_track_episodeId_position_idx').on(table.episodeId, table.position)],
+)
+
+// Identifications of a whole mix's tracks, run by admins (see
+// track-id-runs.server.ts): what was found, for an admin to look over and
+// use as the episode's tracklist or not.
+export type IdentifiedTrackRow = {
+  artist: string | null
+  title: string
+  startSeconds: number
+  endSeconds: number | null
+  score: number
+  tempo: number
+}
+
+export const trackIdRuns = pgTable(
+  'track_id_run',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    episodeId: text('episodeId')
+      .notNull()
+      .references(() => episodes.id, { onDelete: 'cascade' }),
+    requestedBy: text('requestedBy').references(() => users.id, { onDelete: 'set null' }),
+    status: text('status', { enum: ['queued', 'running', 'done', 'failed'] })
+      .notNull()
+      .default('queued'),
+    tracks: jsonb('tracks').$type<IdentifiedTrackRow[]>(),
+    error: text('error'),
+    createdAt: timestamp('createdAt', { mode: 'date', withTimezone: true }).notNull().defaultNow(),
+    startedAt: timestamp('startedAt', { mode: 'date', withTimezone: true }),
+    finishedAt: timestamp('finishedAt', { mode: 'date', withTimezone: true }),
+    // When its tracks were made the episode's tracklist.
+    appliedAt: timestamp('appliedAt', { mode: 'date', withTimezone: true }),
+  },
+  (table) => [index('track_id_run_episodeId_createdAt_idx').on(table.episodeId, table.createdAt)],
+)
+
+// Each user's library in Tune ID's shared one (see fingerprints.server.ts):
+// what they've fingerprinted on /fingerprints, kept by podnoms-fingerprint as
+// a library of its own, which admins can remove.
+export const fingerprintLibraries = pgTable('fingerprint_library', {
+  userId: text('userId')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  // The library's ID in podnoms-fingerprint's catalog.
+  serviceLibraryId: integer('serviceLibraryId').notNull().unique(),
+  tracks: integer('tracks').notNull().default(0),
+  // Tracks sent on `day` (UTC), for the daily limit.
+  day: date('day', { mode: 'string' }).notNull().defaultNow(),
+  tracksToday: integer('tracksToday').notNull().default(0),
+  createdAt: timestamp('createdAt', { mode: 'date', withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updatedAt', { mode: 'date', withTimezone: true }).notNull().defaultNow(),
+})
+
 // Reports of an image on the site (see reports.server.ts): a show's or
 // episode's artwork, or a profile picture.
 export const contentReports = pgTable(

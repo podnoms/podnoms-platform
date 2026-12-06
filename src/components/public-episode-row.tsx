@@ -182,6 +182,18 @@ export function PublicEpisodeRow({
   )
 }
 
+// The owner's way from an episode in a list to its manage page.
+export function ManageEpisodeButton({ show, slug }: { show: ShowRef; slug: string }) {
+  return (
+    <Button variant="ghost" size="sm" asChild>
+      <Link to="/$user/$show/$episode/manage" params={episodeParams(show, slug)}>
+        <Icons.settings />
+        Manage
+      </Link>
+    </Button>
+  )
+}
+
 // The list the rows go in, with a rule between them.
 export function PublicEpisodeList({ children }: { children: ReactNode }) {
   return <ul className="flex flex-col divide-y">{children}</ul>

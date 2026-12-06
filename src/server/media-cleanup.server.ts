@@ -212,6 +212,8 @@ export async function cleanUpMedia(now = Date.now()) {
     imageVariants: await removeUnwanted(mediaDirs.imageVariants, now, (name) => imageIds.has(imageVariantId(name) ?? '')),
     stagedUploads: await removeStaleStaged(mediaDirs.uploads, now),
     stagedImages: await removeStaleStaged(mediaDirs.stagedImages, now),
+    // Prints files whose upload stopped part way.
+    stagedPrints: await removeUnwanted(mediaDirs.trackId, now, () => false),
     liveRecordings: await removeOldLiveRecordings(now, deleted.showIds),
   }
   return removed

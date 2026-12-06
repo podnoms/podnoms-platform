@@ -18,6 +18,7 @@ import {
   showLiveRecordingsDir,
   replacementAudioPath,
   stagedImagePath,
+  stagedPrintsPath,
   stagedUploadPath,
 } from '~/server/storage.server'
 import { resetDb } from '../db'
@@ -151,19 +152,22 @@ describe('cleanUpMedia', () => {
     expect(removed).toMatchObject({ images: 2, imageVariants: 1 })
   })
 
-  it("removes staged uploads and images after a day, and users' emptied folders", async () => {
+  it("removes staged uploads, images and prints files after a day, and users' emptied folders", async () => {
     const user = await createUser()
     const upload = stagedUploadPath(user.id, crypto.randomUUID())
     const image = stagedImagePath(user.id, imageId())
+    const prints = stagedPrintsPath(crypto.randomUUID())
     await touch(upload)
     await touch(image)
+    await touch(prints)
 
-    expect(await cleanUpMedia(later(day / 2))).toMatchObject({ stagedUploads: 0, stagedImages: 0 })
+    expect(await cleanUpMedia(later(day / 2))).toMatchObject({ stagedUploads: 0, stagedImages: 0, stagedPrints: 0 })
     expect(await exists(upload)).toBe(true)
 
-    expect(await cleanUpMedia(later(2 * day))).toMatchObject({ stagedUploads: 1, stagedImages: 1 })
+    expect(await cleanUpMedia(later(2 * day))).toMatchObject({ stagedUploads: 1, stagedImages: 1, stagedPrints: 1 })
     expect(await exists(upload)).toBe(false)
     expect(await exists(image)).toBe(false)
+    expect(await exists(prints)).toBe(false)
     expect(await exists(dirname(upload))).toBe(false)
     expect(await exists(join(mediaDirs.uploads))).toBe(true)
   })
@@ -232,6 +236,7 @@ describe('cleanUpMedia', () => {
       imageVariants: 0,
       stagedUploads: 0,
       stagedImages: 0,
+      stagedPrints: 0,
       liveRecordings: 0,
     })
   })

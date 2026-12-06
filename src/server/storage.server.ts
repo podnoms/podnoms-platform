@@ -38,6 +38,9 @@ const quarantineDir = resolve(env.MEDIA_DIR, 'quarantine')
 // Deleted shows' files, one folder per show, kept for 30 days before they're
 // removed for good (see deleted-shows.server.ts). Never served.
 const deletedDir = resolve(env.MEDIA_DIR, 'deleted')
+// Prints files admins have uploaded (see track-id.server.ts), until the track
+// identifier has read them; it reads them from here (its MEDIA_DIR).
+const trackIdDir = resolve(env.MEDIA_DIR, 'track-id')
 
 // Every folder above, for the media clean-up job (see media-cleanup.server.ts).
 export const mediaDirs = {
@@ -51,6 +54,7 @@ export const mediaDirs = {
   stagedImages: stagedImagesDir,
   waveforms: waveformsDir,
   liveRecordings: liveRecordingsDir,
+  trackId: trackIdDir,
 }
 
 export async function ensureBrandingDir() {
@@ -184,6 +188,20 @@ export async function removeStaleFiles(dir: string) {
     const modified = await stat(path).then((s) => s.mtimeMs, () => now)
     if (now - modified > 24 * 60 * 60 * 1000) await rm(path, { force: true })
   }
+}
+
+export async function ensureTrackIdDir() {
+  await mkdir(trackIdDir, { recursive: true })
+  return trackIdDir
+}
+
+// An uploaded prints file, by its upload's ID, and the same path as the track
+// identifier is given it: inside MEDIA_DIR.
+export function stagedPrintsPath(uploadId: string) {
+  return join(trackIdDir, `${safeId(uploadId)}.tar.gz`)
+}
+export function stagedPrintsMediaPath(uploadId: string) {
+  return `track-id/${safeId(uploadId)}.tar.gz`
 }
 
 export function userUploadsDir(userId: string) {

@@ -1,21 +1,22 @@
 import { useEffect, useState } from 'react'
-import { Link, useRouter } from '@tanstack/react-router'
+import { Link } from '@tanstack/react-router'
 import { AuthorLink, Separated } from '~/components/author-link'
 import { AddToPlaylistButton } from '~/components/add-to-playlist-button'
-import { EditDetailsDialog } from '~/components/edit-details-dialog'
 import { EpisodeComments, WaveformCommentBox } from '~/components/episode-comments'
 import { Icons } from '~/components/icons'
 import { LikeButton } from '~/components/like-button'
 import { ReportImageButton } from '~/components/report-image-button'
+import { IdentifyMixButton } from '~/components/identify-mix-button'
+import { TuneIdDialog } from '~/components/tune-id-dialog'
 import { usePlayer } from '~/components/player/player-provider'
 import { Waveform } from '~/components/player/waveform'
 import { EmbedButton, ShareButton } from '~/components/share-buttons'
 import { TagList } from '~/components/tag-list'
+import { NowPlayingTrack, Tracklist } from '~/components/tracklist'
 import { Button } from '~/components/ui/button'
 import { Popover, PopoverAnchor, PopoverContent } from '~/components/ui/popover'
 import { Slider } from '~/components/ui/slider'
 import type { fetchEpisodePage } from '~/functions/public'
-import { setMyEpisodePrivacy, updateMyEpisode } from '~/functions/shows'
 import { isCustomDomain } from '~/lib/current-domain'
 import { formatClock, formatDate, initials, pluralise } from '~/lib/format'
 import { imageSrc } from '~/lib/images'
@@ -34,9 +35,6 @@ export type EpisodePageData = Awaited<ReturnType<typeof fetchEpisodePage>>
 export function PublicEpisode({ page, standalone = false }: { page: EpisodePageData; standalone?: boolean }) {
   const { show, episode, waveform, isOwner, shareUrl, embedUrl } = page
   const player = usePlayer()
-  const router = useRouter()
-  // The owner edits the episode's details here, rather than on its manage page.
-  const [editing, setEditing] = useState(false)
   const onDomain = isCustomDomain()
   const commentable = !standalone && !onDomain
   // Shown with the details rather than on the button; the button keeps it current.
@@ -44,6 +42,16 @@ export function PublicEpisode({ page, standalone = false }: { page: EpisodePageD
   const [comments, setComments] = useState(page.comments)
   // Another episode, or a reload, brings its own.
   useEffect(() => setComments(page.comments), [page.comments])
+  // Where the owner asked Tune ID about, while its dialog is open.
+  const [tuneIdAt, setTuneIdAt] = useState<number | null>(null)
+  const canTuneId = page.canTuneId && !standalone && !onDomain
+  // An admin's whole-mix identification.
+  const identify = !standalone && !onDomain ? page.identify : null
+  const [identifyRun, setIdentifyRun] = useState(identify?.run ?? null)
+  useEffect(() => setIdentifyRun(identify?.run ?? null), [identify?.run])
+  // Admins hear what a run found while the episode has no tracklist of its own.
+  const hasTracklist = page.tracks.some((track) => track.startSeconds != null)
+  const identified = !hasTracklist && identifyRun?.tracks?.length ? identifyRun.tracks : null
   // Where the listener clicked the waveform's comment band, while its box is open.
   const [commentAt, setCommentAt] = useState<number | null>(null)
 
@@ -95,6 +103,26 @@ export function PublicEpisode({ page, standalone = false }: { page: EpisodePageD
       <div className="rich-text max-w-prose" dangerouslySetInnerHTML={{ __html: episode.description }} />
     </section>
   )
+  const tracklist = !standalone && page.tracks.length > 0 && (
+    <Tracklist
+      tracks={page.tracks}
+      position={position}
+      playing={isPlaying}
+      onSeek={seek}
+      action={
+        // The owner edits it on the manage page, opened at the editor.
+        isOwner &&
+        !onDomain && (
+          <Button variant="ghost" size="sm" asChild>
+            <Link to="/$user/$show/$episode/manage" params={episodeParams(show, episode.slug)} hash="tracklist-heading">
+              <Icons.edit />
+              Edit
+            </Link>
+          </Button>
+        )
+      }
+    />
+  )
   const discussion = commentable && (
     <EpisodeComments
       episodeId={episode.id}
@@ -107,7 +135,7 @@ export function PublicEpisode({ page, standalone = false }: { page: EpisodePageD
     />
   )
   const more = !standalone && page.moreEpisodes.length > 0 && (
-    <MoreEpisodes show={show} episodes={page.moreEpisodes} isOwner={isOwner} beside={Boolean(notes || discussion)} />
+    <MoreEpisodes show={show} episodes={page.moreEpisodes} isOwner={isOwner} beside={Boolean(notes || tracklist || discussion)} />
   )
 
   return (
@@ -161,9 +189,11 @@ export function PublicEpisode({ page, standalone = false }: { page: EpisodePageD
               />
               {!standalone && <AddToPlaylistButton episodeId={episode.id} size="default" />}
               {isOwner && !standalone && !onDomain && (
-                <Button variant="outline" onClick={() => setEditing(true)}>
-                  <Icons.edit />
-                  Edit
+                <Button variant="outline" asChild>
+                  <Link to="/$user/$show/$episode/manage" params={episodeParams(show, episode.slug)}>
+                    <Icons.settings />
+                    Manage
+                  </Link>
                 </Button>
               )}
               {/* The share page is what's shared; it doesn't pass itself on. */}
@@ -254,13 +284,46 @@ export function PublicEpisode({ page, standalone = false }: { page: EpisodePageD
             <span>{duration ? formatClock(duration) : '--:--'}</span>
           </div>
         )}
+        {(page.tracks.length > 0 || canTuneId || identify) && (
+          <div className="flex min-h-7 items-center gap-2">
+            <div className="min-w-0 flex-1">
+              {identified ? (
+                <NowPlayingTrack
+                  tracks={identified}
+                  position={position}
+                  playing={isPlaying}
+                  title="Found by Identify tracks"
+                />
+              ) : (
+                <NowPlayingTrack tracks={page.tracks} position={position} playing={isPlaying} />
+              )}
+            </div>
+            {canTuneId && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-7 shrink-0 px-2 text-xs text-muted-foreground"
+                title={`Identify what's playing at ${formatClock(position)}`}
+                onClick={() => setTuneIdAt(position)}
+              >
+                <Icons.tuneId />
+                Tune ID
+              </Button>
+            )}
+            {identify && <IdentifyMixButton episodeId={episode.id} run={identifyRun} onRunChange={setIdentifyRun} />}
+          </div>
+        )}
+        {canTuneId && (
+          <TuneIdDialog episodeId={episode.id} seconds={tuneIdAt} onOpenChange={(open) => !open && setTuneIdAt(null)} />
+        )}
       </section>
 
-      {(notes || discussion || more) && (
+      {(notes || tracklist || discussion || more) && (
         <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_20rem] 2xl:grid-cols-[minmax(0,1fr)_24rem]">
-          {(notes || discussion) && (
+          {(notes || tracklist || discussion) && (
             <div className="flex min-w-0 flex-col gap-8">
               {notes}
+              {tracklist}
               {discussion}
             </div>
           )}
@@ -268,29 +331,6 @@ export function PublicEpisode({ page, standalone = false }: { page: EpisodePageD
         </div>
       )}
 
-      {isOwner && !standalone && !onDomain && (
-        <EditDetailsDialog
-          open={editing}
-          onOpenChange={setEditing}
-          heading="Edit episode"
-          description={`An episode of ${show.title}.`}
-          imageContext={show.title}
-          details={{
-            title: episode.title,
-            description: episode.description,
-            imageUrl: episode.imageUrl,
-            tags: episode.tags,
-            private: episode.private,
-            kind: 'episode',
-          }}
-          maxTitleLength={200}
-          onSave={async ({ private: makePrivate, ...change }) => {
-            await updateMyEpisode({ data: { id: episode.id, ...change } })
-            if (makePrivate !== undefined) await setMyEpisodePrivacy({ data: { id: episode.id, private: makePrivate } })
-            await router.invalidate()
-          }}
-        />
-      )}
     </div>
   )
 }

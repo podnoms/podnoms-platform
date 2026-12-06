@@ -150,7 +150,7 @@ export function Waveform({
       aria-valuenow={Math.round(position)}
       aria-valuetext={`${formatClock(position)} of ${formatClock(duration)}`}
       className={cn(
-        'relative cursor-pointer touch-none rounded-md outline-none select-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+        'group relative cursor-pointer touch-none rounded-md outline-none select-none',
         className,
       )}
       style={{ height }}
@@ -237,6 +237,12 @@ export function Waveform({
           <Icons.add className="size-3.5" strokeWidth={3} />
         </div>
       )}
+      {/* Keyboard focus: a playhead at the position the arrow keys move, rather than a ring round it all. */}
+      <span
+        aria-hidden
+        className="pointer-events-none absolute top-0 hidden w-0.5 -translate-x-1/2 rounded-full bg-foreground group-focus-visible:block"
+        style={{ left: `${shown * 100}%`, height: barsHeight }}
+      />
       {showTimes && duration > 0 && (
         <>
           <span

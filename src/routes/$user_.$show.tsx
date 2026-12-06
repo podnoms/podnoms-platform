@@ -8,7 +8,7 @@ import { FeedUrlButton } from '~/components/feed-url-button'
 import { FollowButton } from '~/components/follow-button'
 import { ReportImageButton } from '~/components/report-image-button'
 import { Icons } from '~/components/icons'
-import { PublicEpisodeList, PublicEpisodeRow } from '~/components/public-episode-row'
+import { ManageEpisodeButton, PublicEpisodeList, PublicEpisodeRow } from '~/components/public-episode-row'
 import { TagList } from '~/components/tag-list'
 import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
@@ -218,6 +218,7 @@ function ShowPage() {
                       showTitle={show.title}
                       showImageUrl={show.imageUrl}
                       isOwner={show.isOwner}
+                      actions={show.isOwner && !onDomain && <ManageEpisodeButton show={show} slug={episode.slug} />}
                     />
                   ))}
                 </PublicEpisodeList>
@@ -253,6 +254,7 @@ function ShowPage() {
                   showTitle={show.title}
                   showImageUrl={show.imageUrl}
                   isOwner={show.isOwner}
+                  actions={show.isOwner && !onDomain && <ManageEpisodeButton show={show} slug={episode.slug} />}
                 />
               ))}
             </PublicEpisodeList>

@@ -28,6 +28,12 @@ export const env = createEnv({
     // FETCHER_SECRET is shared with it (its FETCHER_SECRET).
     FETCHER_URL: z.url().optional(),
     FETCHER_SECRET: z.string().min(16).optional(),
+    // podnoms-fingerprint (see track-id.server.ts), which identifies the
+    // tracks in a mix, e.g. http://fingerprint:8080. It reads MEDIA_DIR,
+    // mounted read-only. Without it, "Identify tracks" isn't offered.
+    // FINGERPRINT_SECRET is shared with it (its FINGERPRINT_SECRET).
+    FINGERPRINT_URL: z.url().optional(),
+    FINGERPRINT_SECRET: z.string().min(16).optional(),
     FFMPEG_PATH: z.string().default('ffmpeg'),
     FFPROBE_PATH: z.string().default('ffprobe'),
     AUTH_SECRET: z.string().min(32),

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { createFileRoute, Link, useNavigate, useRouter } from '@tanstack/react-router'
-import { EditDetailsDialog } from '~/components/edit-details-dialog'
+import { DetailsForm } from '~/components/edit-details-dialog'
 import { EpisodeProgress } from '~/components/episode-progress'
 import { Icons } from '~/components/icons'
 import { usePlayer } from '~/components/player/player-provider'
@@ -9,6 +9,9 @@ import { ReplaceAudioDialog } from '~/components/replace-audio-dialog'
 import { ShareButton } from '~/components/share-buttons'
 import { TagList } from '~/components/tag-list'
 import { TrackedLinksCard } from '~/components/tracked-links-card'
+import { TrackRegions } from '~/components/track-regions'
+import { NowPlayingTrack } from '~/components/tracklist'
+import { draftTracks, TracklistEditor, useTracklistDraft } from '~/components/tracklist-editor'
 import { ActivityPanel } from '~/components/activity-panel'
 import {
   AlertDialog,
@@ -38,12 +41,16 @@ import { imageSrc } from '~/lib/images'
 import { pageTitle } from '~/lib/branding'
 import { episodeParams, showParams } from '~/lib/paths'
 
-// An episode's management page, at /<owner>/<show>/<episode>/manage. The
-// trailing underscores keep it from nesting inside the profile's and show
-// page's routes.
+// An episode's manage page, at /<owner>/<show>/<episode>/manage: everything its
+// owner can change about it, in one place (its details, tracklist, audio,
+// privacy, tracked links), with its stats. Every "Manage" for an episode leads
+// here. The trailing underscores keep it from nesting inside the profile's and
+// show page's routes.
 export const Route = createFileRoute('/_authed/$user_/$show_/$episode/manage')({
   loader: ({ params }) => fetchMyEpisode({ data: params }),
-  head: ({ loaderData, matches }) => ({ meta: loaderData ? [{ title: pageTitle(matches, loaderData.episode.title) }] : [] }),
+  head: ({ loaderData, matches }) => ({
+    meta: loaderData ? [{ title: pageTitle(matches, `Manage ${loaderData.episode.title}`) }] : [],
+  }),
   component: EpisodePage,
 })
 
@@ -53,11 +60,11 @@ function EpisodePage() {
   const router = useRouter()
   const player = usePlayer()
   const navigate = useNavigate()
-  const [editing, setEditing] = useState(false)
   const [replacingAudio, setReplacingAudio] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  // Shared by the tracklist editor and its handles on the waveform.
+  const tracklist = useTracklistDraft(loaded.tracks)
   const [deleting, setDeleting] = useState(false)
-  const [savingPrivacy, setSavingPrivacy] = useState(false)
 
   const inProgress = episode.status === 'pending' || episode.status === 'processing'
   // While the episode is being processed or its audio replaced, follow it live
@@ -133,15 +140,7 @@ function EpisodePage() {
     }
   }
 
-  async function togglePrivacy() {
-    setSavingPrivacy(true)
-    try {
-      await setMyEpisodePrivacy({ data: { id: episode.id, private: !episode.private } })
-      await router.invalidate({ filter: (match) => match.routeId === Route.id })
-    } finally {
-      setSavingPrivacy(false)
-    }
-  }
+  const reload = () => router.invalidate({ filter: (match) => match.routeId === Route.id })
 
   function seek(seconds: number) {
     if (isCurrent) player.seek(seconds)
@@ -212,20 +211,6 @@ function EpisodePage() {
               {ready && !episode.private && !show.private && (
                 <ShareButton url={loaded.shortUrl} episodeId={loaded.episode.id} source="web" />
               )}
-              <Button variant="outline" disabled={inProgress} onClick={() => setEditing(true)}>
-                <Icons.edit />
-                Edit
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                disabled={savingPrivacy}
-                onClick={togglePrivacy}
-                title={episode.private ? 'Make public' : 'Make private'}
-              >
-                {episode.private ? <Icons.public /> : <Icons.private />}
-                <span className="sr-only">{episode.private ? 'Make public' : 'Make private'}</span>
-              </Button>
               {(episode.status === 'ready' || episode.status === 'failed') && (
                 <Button
                   variant="ghost"
@@ -274,20 +259,29 @@ function EpisodePage() {
       {ready && (
         <section aria-label="Player" className="flex flex-col gap-2 rounded-xl border bg-card p-4">
           {waveform ? (
-            <Waveform
-              values={waveform}
+            // Each track's start and end, to set by dragging them.
+            <TrackRegions
+              draft={tracklist}
               duration={duration}
-              position={position}
-              onSeek={seek}
-              showTimes
-              markers={loaded.comments.map((comment) => ({
-                id: comment.id,
-                seconds: comment.atSeconds,
-                image: comment.author.image,
-                fallback: initials(comment.author.name, null),
-                title: `${comment.author.name ?? `@${comment.author.slug}`}: ${comment.text}`,
-              }))}
-            />
+              position={isCurrent ? player.currentTime : null}
+              // Where a flag's dropped, to hear it; only once this episode's in the player.
+              onPreview={(seconds) => isCurrent && player.seek(seconds)}
+            >
+              <Waveform
+                values={waveform}
+                duration={duration}
+                position={position}
+                onSeek={seek}
+                showTimes
+                markers={loaded.comments.map((comment) => ({
+                  id: comment.id,
+                  seconds: comment.atSeconds,
+                  image: comment.author.image,
+                  fallback: initials(comment.author.name, null),
+                  title: `${comment.author.name ?? `@${comment.author.slug}`}: ${comment.text}`,
+                }))}
+              />
+            </TrackRegions>
           ) : (
             // Waveforms are made just after processing; until then, a plain seek bar.
             <Slider
@@ -307,18 +301,41 @@ function EpisodePage() {
               <span>{duration ? formatClock(duration) : '--:--'}</span>
             </div>
           )}
-          {/* Comments are read, written and answered on the public page. */}
-          <Link
-            to="/$user/$show/$episode"
-            params={episodeParams(show, episode.slug)}
-            hash="comments-heading"
-            className="flex w-fit items-center gap-1.5 text-sm text-primary hover:underline"
-          >
-            <Icons.comment className="size-4" />
-            {loaded.commentCount ? `${pluralise(loaded.commentCount, 'comment')} on the public page` : 'Comment on the public page'}
-          </Link>
+          {(tracklist.rows.length > 0 || loaded.commentCount > 0) && (
+            <div className="flex min-h-5 items-center gap-3">
+              <div className="min-w-0 flex-1">
+                {/* From the editor's draft, so changes show before they're saved. */}
+                <NowPlayingTrack
+                  tracks={draftTracks(tracklist.rows).filter((track) => track.title)}
+                  position={position}
+                  playing={isPlaying}
+                />
+              </div>
+              {/* Comments are read and answered on the public page: once there are any, the way to them. */}
+              {loaded.commentCount > 0 && (
+                <Link
+                  to="/$user/$show/$episode"
+                  params={episodeParams(show, episode.slug)}
+                  hash="comments-heading"
+                  className="flex shrink-0 items-center gap-1.5 text-sm text-primary hover:underline"
+                >
+                  <Icons.comment className="size-4" />
+                  {pluralise(loaded.commentCount, 'comment')}
+                </Link>
+              )}
+            </div>
+          )}
         </section>
       )}
+      {/* Optional: for mixes and music shows; an empty one isn't shown to listeners.
+          Right under the waveform, where its times are set. */}
+      <TracklistEditor
+        episodeId={episode.id}
+        draft={tracklist}
+        duration={episode.durationSeconds}
+        position={isCurrent ? player.currentTime : null}
+        onSaved={reload}
+      />
       {inProgress && (
         <section className="rounded-xl border bg-card p-4">
           <EpisodeProgress progress={progress} />
@@ -373,20 +390,46 @@ function EpisodePage() {
         </section>
       )}
 
-      {episode.description && (
-        <section className="flex flex-col gap-3">
-          <h2 className="text-lg font-semibold">About this episode</h2>
-          {/* Sanitised on the server (see rich-text.server.ts). */}
-          <div className="rich-text max-w-prose" dangerouslySetInnerHTML={{ __html: episode.description }} />
-        </section>
-      )}
+      <section className="flex flex-col gap-3" aria-labelledby="details-heading">
+        <div className="flex flex-col gap-1">
+          <h2 id="details-heading" className="text-lg font-semibold">
+            Details
+          </h2>
+          {inProgress && (
+            <p className="text-sm text-muted-foreground">
+              You can change these once the episode’s ready, as its title and artwork may come with its audio.
+            </p>
+          )}
+        </div>
+        <div className="rounded-xl border bg-card p-4 md:p-6">
+          <DetailsForm
+            onPage
+            disabled={inProgress}
+            imageContext={show.title}
+            details={{
+              title: episode.title,
+              description: episode.description,
+              imageUrl: episode.imageUrl,
+              tags: episode.tags,
+              private: episode.private,
+              kind: 'episode',
+            }}
+            maxTitleLength={200}
+            onSave={async ({ private: makePrivate, ...change }) => {
+              await updateMyEpisode({ data: { id: episode.id, ...change } })
+              if (makePrivate !== undefined) await setMyEpisodePrivacy({ data: { id: episode.id, private: makePrivate } })
+              await reload()
+            }}
+          />
+        </div>
+      </section>
 
       {/* Like the Share button, only while the share page works for others. */}
       {ready && !episode.private && !show.private && (
         <TrackedLinksCard
           episodeId={episode.id}
           links={loaded.trackedLinks}
-          onChange={() => router.invalidate({ filter: (match) => match.routeId === Route.id })}
+          onChange={reload}
         />
       )}
 
@@ -413,27 +456,6 @@ function EpisodePage() {
         failed={episode.status === 'failed'}
         open={replacingAudio}
         onOpenChange={setReplacingAudio}
-      />
-      <EditDetailsDialog
-        open={editing}
-        onOpenChange={setEditing}
-        heading="Edit episode"
-        description={`An episode of ${show.title}.`}
-        imageContext={show.title}
-        details={{
-          title: episode.title,
-          description: episode.description,
-          imageUrl: episode.imageUrl,
-          tags: episode.tags,
-          private: episode.private,
-          kind: 'episode',
-        }}
-        maxTitleLength={200}
-        onSave={async ({ private: makePrivate, ...change }) => {
-          await updateMyEpisode({ data: { id: episode.id, ...change } })
-          if (makePrivate !== undefined) await setMyEpisodePrivacy({ data: { id: episode.id, private: makePrivate } })
-          await router.invalidate()
-        }}
       />
     </div>
   )

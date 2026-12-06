@@ -100,7 +100,7 @@ describe('uploadFileInParts', () => {
   }
 
   it('sends the file in order, passing on the upload ID, and resolves with the last response', async () => {
-    const { done } = uploadFileInParts<{ title: string }>(tenBytes, undefined, 4)
+    const { done } = uploadFileInParts<{ title: string }>(tenBytes, undefined, { partBytes: 4 })
 
     const first = FakeXhr.last
     expect(first.url).toBe('/api/uploads?filename=My+Show.mp3&size=10&offset=0')
@@ -123,7 +123,7 @@ describe('uploadFileInParts', () => {
 
   it('reports progress across the whole file', async () => {
     const onProgress = vi.fn()
-    uploadFileInParts(tenBytes, onProgress, 5)
+    uploadFileInParts(tenBytes, onProgress, { partBytes: 5 })
     FakeXhr.last.upload.onprogress!({ lengthComputable: true, loaded: 5, total: 5 })
     FakeXhr.last.respond(200, '{"uploadId":"u1","received":5}')
     await settle()
@@ -132,7 +132,7 @@ describe('uploadFileInParts', () => {
   })
 
   it('sends a part again after a network or server error', async () => {
-    const { done } = uploadFileInParts(tenBytes, undefined, 10)
+    const { done } = uploadFileInParts(tenBytes, undefined, { partBytes: 10 })
     FakeXhr.last.onerror!()
     await settle()
     FakeXhr.last.respond(502, '')
@@ -144,7 +144,7 @@ describe('uploadFileInParts', () => {
   })
 
   it('gives up after three attempts at a part', async () => {
-    const { done } = uploadFileInParts(tenBytes, undefined, 10)
+    const { done } = uploadFileInParts(tenBytes, undefined, { partBytes: 10 })
     const result = done.catch((e: unknown) => e)
     for (let i = 0; i < 3; i++) {
       FakeXhr.last.onerror!()
@@ -154,7 +154,7 @@ describe('uploadFileInParts', () => {
   })
 
   it("doesn't send a part again when the server explains what's wrong", async () => {
-    const { done } = uploadFileInParts(tenBytes, undefined, 10)
+    const { done } = uploadFileInParts(tenBytes, undefined, { partBytes: 10 })
     const sent = FakeXhr.last
     FakeXhr.last.respond(415, "That file doesn't contain any audio we can read")
     await expect(done).rejects.toThrow("That file doesn't contain any audio we can read")
@@ -162,7 +162,7 @@ describe('uploadFileInParts', () => {
   })
 
   it('stops when aborted', async () => {
-    const { done, abort } = uploadFileInParts(tenBytes, undefined, 4)
+    const { done, abort } = uploadFileInParts(tenBytes, undefined, { partBytes: 4 })
     FakeXhr.last.respond(200, '{"uploadId":"u1","received":4}')
     await settle()
     const sent = FakeXhr.last

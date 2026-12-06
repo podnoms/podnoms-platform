@@ -4,6 +4,8 @@ import { getRequest } from '@tanstack/react-start/server'
 import { z } from 'zod'
 import { imageModerationSchema } from '~/lib/image-moderation'
 import { resolveReportSchema } from '~/lib/report-schema'
+import { fingerprintLibrarySchema } from '~/lib/fingerprints'
+import { tuneIdEngineSchema } from '~/lib/track-id'
 import {
   complimentaryAccessSchema,
   emailSettingsSchema,
@@ -20,6 +22,7 @@ import {
   saveEmailSettings,
   saveImageModeration,
   saveSiteSettings,
+  saveTuneIdEngine,
   sendTestEmail,
   setUserChannelLimit,
   setUserDisabled,
@@ -30,6 +33,8 @@ import { getAdminUserDetail } from '~/server/admin-users.server'
 import { getSession } from '~/server/auth.server'
 import { resolveReport } from '~/server/reports.server'
 import { setComplimentaryAccess } from '~/server/subscriptions.server'
+import { applyTrackIdRun, latestTrackIdRun, listTrackIdRuns, startTrackIdRun } from '~/server/track-id-runs.server'
+import { adminTrackIdLibrary, removeFingerprintLibrary } from '~/server/fingerprints.server'
 import { isAdmin } from '~/server/users.server'
 
 async function requireAdmin() {
@@ -132,4 +137,58 @@ export const resolveAdminReport = createServerFn({ method: 'POST' })
     const result = await resolveReport(adminId, data.reportId, data.resolution)
     if (!result) throw notFound()
     return result
+  })
+
+export const saveAdminTuneIdEngine = createServerFn({ method: 'POST' })
+  .validator(tuneIdEngineSchema)
+  .handler(async ({ data }) => {
+    await requireAdmin()
+    await saveTuneIdEngine(data.engine)
+  })
+
+// Tune ID's library on its own, to follow an upload being added to the index.
+export const fetchAdminTrackIdLibrary = createServerFn({ method: 'GET' }).handler(async () => {
+  await requireAdmin()
+  return adminTrackIdLibrary()
+})
+
+// Takes a library out of Tune ID's (see removeFingerprintLibrary).
+export const removeAdminFingerprintLibrary = createServerFn({ method: 'POST' })
+  .validator(fingerprintLibrarySchema)
+  .handler(async ({ data }) => {
+    await requireAdmin()
+    await removeFingerprintLibrary(data.libraryId)
+    return adminTrackIdLibrary()
+  })
+
+const episodeIdSchema = z.object({ episodeId: z.string().min(1) })
+
+// Starts identifying a mix's tracks (see track-id-runs.server.ts), returning
+// its run as the episode page shows it.
+export const startAdminTrackIdRun = createServerFn({ method: 'POST' })
+  .validator(episodeIdSchema)
+  .handler(async ({ data }) => {
+    await startTrackIdRun(await requireAdmin(), data.episodeId)
+    return latestTrackIdRun(data.episodeId)
+  })
+
+// The episode's latest run, to follow one under way.
+export const fetchAdminTrackIdRun = createServerFn({ method: 'GET' })
+  .validator(episodeIdSchema)
+  .handler(async ({ data }) => {
+    await requireAdmin()
+    return latestTrackIdRun(data.episodeId)
+  })
+
+export const fetchAdminTrackIdRuns = createServerFn({ method: 'GET' }).handler(async () => {
+  await requireAdmin()
+  return listTrackIdRuns()
+})
+
+// Makes a run's tracks the episode's tracklist, replacing it.
+export const applyAdminTrackIdRun = createServerFn({ method: 'POST' })
+  .validator(z.object({ runId: z.string().min(1) }))
+  .handler(async ({ data }) => {
+    await requireAdmin()
+    if (!(await applyTrackIdRun(data.runId))) throw new Error('That run has no tracks to use')
   })

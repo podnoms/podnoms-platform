@@ -6,9 +6,6 @@ import '@tanstack/react-start/server-only'
 import { randomUUID } from 'node:crypto'
 import { mkdir, rename, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
-import { Readable } from 'node:stream'
-import { pipeline } from 'node:stream/promises'
-import type { ReadableStream as WebReadableStream } from 'node:stream/web'
 import maxmind, { type CityResponse, type Reader } from 'maxmind'
 import { x as extract } from 'tar'
 import { env } from '~/env'
@@ -104,10 +101,7 @@ async function download() {
   const work = join(dir, `.download-${randomUUID()}`)
   try {
     await mkdir(work, { recursive: true })
-    await pipeline(
-      Readable.fromWeb(response.body as WebReadableStream),
-      extract({ cwd: work, strip: 1, filter: (path) => path.endsWith('.mmdb') }),
-    )
+    await extract({ input: response.body, cwd: work, strip: 1, filter: (path) => path.endsWith('.mmdb') })
     await rename(join(work, 'GeoLite2-City.mmdb'), geoipDatabasePath)
   } finally {
     await rm(work, { recursive: true, force: true })

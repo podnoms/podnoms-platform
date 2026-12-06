@@ -1,6 +1,7 @@
 // The admin page: site-wide download and email settings, the state of the
-// download throttle, each user's channel import limit, and moderation (how
-// strict the image check is, and reports). Callers check isAdmin.
+// download throttle, each user's channel import limit, moderation (how
+// strict the image check is, and reports) and Tune ID (its engine and
+// library). Callers check isAdmin.
 import '@tanstack/react-start/server-only'
 import { and, asc, count, eq, exists } from 'drizzle-orm'
 import { env } from '~/env'
@@ -14,17 +15,23 @@ import { fetcherHealth } from '~/server/fetcher.server'
 import { configFromSettings, getEmailConfig, getEmailStatus, sendEmail, updateEmailSettings } from '~/server/email.server'
 import { testEmail } from '~/server/emails.server'
 import type { ImageModerationLimits } from '~/lib/image-moderation'
+import type { TuneIdEngine } from '~/lib/track-id'
 import { imageModerationEnabled } from '~/server/image-moderation.server'
 import { cloudflare, listOpenReports } from '~/server/reports.server'
 import { getSiteSettings, updateSiteSettings } from '~/server/site-settings.server'
 import { getBranding } from '~/server/branding.server'
+import { listTrackIdRuns } from '~/server/track-id-runs.server'
+import { adminTrackIdLibrary } from '~/server/fingerprints.server'
+import { trackIdEnabled } from '~/server/track-id.server'
 
 export async function getAdminOverview() {
-  const [settings, fetcher, reports, showRows, userRows] = await Promise.all([
+  const [settings, fetcher, reports, showRows, trackIdPrints, trackIdRunRows, userRows] = await Promise.all([
     getSiteSettings(),
     fetcherHealth(),
     listOpenReports(),
     listAdminShows(),
+    adminTrackIdLibrary(),
+    listTrackIdRuns(),
     db
       .select({
         id: users.id,
@@ -78,6 +85,15 @@ export async function getAdminOverview() {
       purging: Boolean(cloudflare.zoneId && cloudflare.token),
       reports,
     },
+    trackId: {
+      // Whether the track identifier is set up (FINGERPRINT_URL).
+      enabled: trackIdEnabled(),
+      engine: settings.tuneIdEngine,
+      // Its library from uploaded prints, or null if it can't be reached.
+      library: trackIdPrints,
+      // Mixes admins have had identified, newest first.
+      runs: trackIdRunRows,
+    },
   }
 }
 
@@ -85,6 +101,10 @@ export async function saveSiteSettings(input: SiteSettingsInput) {
   await updateSiteSettings(input)
   // More slots, or a shorter delay, can let waiting downloads start now.
   void pump()
+}
+
+export async function saveTuneIdEngine(engine: TuneIdEngine) {
+  await updateSiteSettings({ tuneIdEngine: engine })
 }
 
 export async function saveImageModeration(limits: ImageModerationLimits) {

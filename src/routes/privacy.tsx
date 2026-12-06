@@ -68,6 +68,12 @@ function PrivacyPage() {
             Nothing else about whoever opened it is kept with the link.
           </li>
           <li>
+            <strong>Music fingerprints:</strong> if you add your music to Tune ID, your browser works out each track's
+            fingerprint and sends that, with the artist, title and label from its tags. Your music, and the names and
+            places of its files, never leave your computer. The fingerprints are kept to recognise those tracks in
+            episodes, against your account, until {name}'s administrators remove them.
+          </li>
+          <li>
             <strong>Technical data:</strong> server logs and error reports, used to keep the site running and fix
             problems, and privacy-friendly, cookie-free visitor statistics.
           </li>

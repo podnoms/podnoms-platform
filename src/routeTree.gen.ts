@@ -22,6 +22,7 @@ import { Route as SiteDotwebmanifestRouteImport } from './routes/site[.]webmanif
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TosRouteImport } from './routes/tos'
 import { Route as UserShowRouteImport } from './routes/$user_.$show'
+import { Route as AuthedFingerprintsRouteImport } from './routes/_authed/fingerprints'
 import { Route as AuthedFollowingRouteImport } from './routes/_authed/following'
 import { Route as AuthedLikesRouteImport } from './routes/_authed/likes'
 import { Route as AuthedMessagesRouteImport } from './routes/_authed/messages'
@@ -61,8 +62,11 @@ import { Route as ApiMobileHomeRouteImport } from './routes/api/mobile/home'
 import { Route as ApiMobileMeRouteImport } from './routes/api/mobile/me'
 import { Route as ApiMobileMessagingRouteImport } from './routes/api/mobile/messaging'
 import { Route as ApiMobileThemeRouteImport } from './routes/api/mobile/theme'
+import { Route as ApiTrackIdFingerprintsRouteImport } from './routes/api/track-id/fingerprints'
+import { Route as ApiTrackIdPrintsRouteImport } from './routes/api/track-id/prints'
 import { Route as ApiTrackedLinksTokenRouteImport } from './routes/api/tracked-links/$token'
 import { Route as ApiTraefikConfigRouteImport } from './routes/api/traefik/config'
+import { Route as FingerprintVersionSplatRouteImport } from './routes/fingerprint/$version/$'
 import { Route as FontsFamilyFileRouteImport } from './routes/fonts.$family.$file'
 import { Route as AuthedUserShowManageRouteImport } from './routes/_authed/$user_.$show.manage'
 import { Route as AuthedAdminUsersUserIdRouteImport } from './routes/_authed/admin/users.$userId'
@@ -175,6 +179,11 @@ const UserShowRoute = UserShowRouteImport.update({
   id: '/$user_/$show',
   path: '/$user/$show',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AuthedFingerprintsRoute = AuthedFingerprintsRouteImport.update({
+  id: '/fingerprints',
+  path: '/fingerprints',
+  getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedFollowingRoute = AuthedFollowingRouteImport.update({
   id: '/following',
@@ -375,6 +384,16 @@ const ApiMobileThemeRoute = ApiMobileThemeRouteImport.update({
   path: '/api/mobile/theme',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiTrackIdFingerprintsRoute = ApiTrackIdFingerprintsRouteImport.update({
+  id: '/api/track-id/fingerprints',
+  path: '/api/track-id/fingerprints',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiTrackIdPrintsRoute = ApiTrackIdPrintsRouteImport.update({
+  id: '/api/track-id/prints',
+  path: '/api/track-id/prints',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiTrackedLinksTokenRoute = ApiTrackedLinksTokenRouteImport.update({
   id: '/api/tracked-links/$token',
   path: '/api/tracked-links/$token',
@@ -383,6 +402,11 @@ const ApiTrackedLinksTokenRoute = ApiTrackedLinksTokenRouteImport.update({
 const ApiTraefikConfigRoute = ApiTraefikConfigRouteImport.update({
   id: '/api/traefik/config',
   path: '/api/traefik/config',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FingerprintVersionSplatRoute = FingerprintVersionSplatRouteImport.update({
+  id: '/fingerprint/$version/$',
+  path: '/fingerprint/$version/$',
   getParentRoute: () => rootRouteImport,
 } as any)
 const FontsFamilyFileRoute = FontsFamilyFileRouteImport.update({
@@ -665,6 +689,7 @@ export interface FileRoutesByFullPath {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/tos': typeof TosRoute
   '/$user/$show': typeof UserShowRoute
+  '/fingerprints': typeof AuthedFingerprintsRoute
   '/following': typeof AuthedFollowingRoute
   '/likes': typeof AuthedLikesRoute
   '/messages': typeof AuthedMessagesRouteWithChildren
@@ -701,8 +726,11 @@ export interface FileRoutesByFullPath {
   '/api/mobile/me': typeof ApiMobileMeRoute
   '/api/mobile/messaging': typeof ApiMobileMessagingRoute
   '/api/mobile/theme': typeof ApiMobileThemeRoute
+  '/api/track-id/fingerprints': typeof ApiTrackIdFingerprintsRoute
+  '/api/track-id/prints': typeof ApiTrackIdPrintsRoute
   '/api/tracked-links/$token': typeof ApiTrackedLinksTokenRoute
   '/api/traefik/config': typeof ApiTraefikConfigRoute
+  '/fingerprint/$version/$': typeof FingerprintVersionSplatRoute
   '/fonts/$family/$file': typeof FontsFamilyFileRoute
   '/admin/': typeof AuthedAdminIndexRoute
   '/messages/': typeof AuthedMessagesIndexRoute
@@ -768,6 +796,7 @@ export interface FileRoutesByTo {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/tos': typeof TosRoute
   '/$user/$show': typeof UserShowRoute
+  '/fingerprints': typeof AuthedFingerprintsRoute
   '/following': typeof AuthedFollowingRoute
   '/likes': typeof AuthedLikesRoute
   '/playlists': typeof AuthedPlaylistsRoute
@@ -802,8 +831,11 @@ export interface FileRoutesByTo {
   '/api/mobile/me': typeof ApiMobileMeRoute
   '/api/mobile/messaging': typeof ApiMobileMessagingRoute
   '/api/mobile/theme': typeof ApiMobileThemeRoute
+  '/api/track-id/fingerprints': typeof ApiTrackIdFingerprintsRoute
+  '/api/track-id/prints': typeof ApiTrackIdPrintsRoute
   '/api/tracked-links/$token': typeof ApiTrackedLinksTokenRoute
   '/api/traefik/config': typeof ApiTraefikConfigRoute
+  '/fingerprint/$version/$': typeof FingerprintVersionSplatRoute
   '/fonts/$family/$file': typeof FontsFamilyFileRoute
   '/admin': typeof AuthedAdminIndexRoute
   '/messages': typeof AuthedMessagesIndexRoute
@@ -871,6 +903,7 @@ export interface FileRoutesById {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/tos': typeof TosRoute
   '/$user_/$show': typeof UserShowRoute
+  '/_authed/fingerprints': typeof AuthedFingerprintsRoute
   '/_authed/following': typeof AuthedFollowingRoute
   '/_authed/likes': typeof AuthedLikesRoute
   '/_authed/messages': typeof AuthedMessagesRouteWithChildren
@@ -907,8 +940,11 @@ export interface FileRoutesById {
   '/api/mobile/me': typeof ApiMobileMeRoute
   '/api/mobile/messaging': typeof ApiMobileMessagingRoute
   '/api/mobile/theme': typeof ApiMobileThemeRoute
+  '/api/track-id/fingerprints': typeof ApiTrackIdFingerprintsRoute
+  '/api/track-id/prints': typeof ApiTrackIdPrintsRoute
   '/api/tracked-links/$token': typeof ApiTrackedLinksTokenRoute
   '/api/traefik/config': typeof ApiTraefikConfigRoute
+  '/fingerprint/$version/$': typeof FingerprintVersionSplatRoute
   '/fonts/$family/$file': typeof FontsFamilyFileRoute
   '/_authed/admin/': typeof AuthedAdminIndexRoute
   '/_authed/messages/': typeof AuthedMessagesIndexRoute
@@ -976,6 +1012,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/tos'
     | '/$user/$show'
+    | '/fingerprints'
     | '/following'
     | '/likes'
     | '/messages'
@@ -1012,8 +1049,11 @@ export interface FileRouteTypes {
     | '/api/mobile/me'
     | '/api/mobile/messaging'
     | '/api/mobile/theme'
+    | '/api/track-id/fingerprints'
+    | '/api/track-id/prints'
     | '/api/tracked-links/$token'
     | '/api/traefik/config'
+    | '/fingerprint/$version/$'
     | '/fonts/$family/$file'
     | '/admin/'
     | '/messages/'
@@ -1079,6 +1119,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/tos'
     | '/$user/$show'
+    | '/fingerprints'
     | '/following'
     | '/likes'
     | '/playlists'
@@ -1113,8 +1154,11 @@ export interface FileRouteTypes {
     | '/api/mobile/me'
     | '/api/mobile/messaging'
     | '/api/mobile/theme'
+    | '/api/track-id/fingerprints'
+    | '/api/track-id/prints'
     | '/api/tracked-links/$token'
     | '/api/traefik/config'
+    | '/fingerprint/$version/$'
     | '/fonts/$family/$file'
     | '/admin'
     | '/messages'
@@ -1181,6 +1225,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/tos'
     | '/$user_/$show'
+    | '/_authed/fingerprints'
     | '/_authed/following'
     | '/_authed/likes'
     | '/_authed/messages'
@@ -1217,8 +1262,11 @@ export interface FileRouteTypes {
     | '/api/mobile/me'
     | '/api/mobile/messaging'
     | '/api/mobile/theme'
+    | '/api/track-id/fingerprints'
+    | '/api/track-id/prints'
     | '/api/tracked-links/$token'
     | '/api/traefik/config'
+    | '/fingerprint/$version/$'
     | '/fonts/$family/$file'
     | '/_authed/admin/'
     | '/_authed/messages/'
@@ -1311,8 +1359,11 @@ export interface RootRouteChildren {
   ApiMobileMeRoute: typeof ApiMobileMeRoute
   ApiMobileMessagingRoute: typeof ApiMobileMessagingRoute
   ApiMobileThemeRoute: typeof ApiMobileThemeRoute
+  ApiTrackIdFingerprintsRoute: typeof ApiTrackIdFingerprintsRoute
+  ApiTrackIdPrintsRoute: typeof ApiTrackIdPrintsRoute
   ApiTrackedLinksTokenRoute: typeof ApiTrackedLinksTokenRoute
   ApiTraefikConfigRoute: typeof ApiTraefikConfigRoute
+  FingerprintVersionSplatRoute: typeof FingerprintVersionSplatRoute
   FontsFamilyFileRoute: typeof FontsFamilyFileRoute
   ApiBillingPatreonCallbackRoute: typeof ApiBillingPatreonCallbackRoute
   ApiBillingPatreonConnectRoute: typeof ApiBillingPatreonConnectRoute
@@ -1452,6 +1503,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/$user/$show'
       preLoaderRoute: typeof UserShowRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_authed/fingerprints': {
+      id: '/_authed/fingerprints'
+      path: '/fingerprints'
+      fullPath: '/fingerprints'
+      preLoaderRoute: typeof AuthedFingerprintsRouteImport
+      parentRoute: typeof AuthedRoute
     }
     '/_authed/following': {
       id: '/_authed/following'
@@ -1726,6 +1784,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiMobileThemeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/track-id/fingerprints': {
+      id: '/api/track-id/fingerprints'
+      path: '/api/track-id/fingerprints'
+      fullPath: '/api/track-id/fingerprints'
+      preLoaderRoute: typeof ApiTrackIdFingerprintsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/track-id/prints': {
+      id: '/api/track-id/prints'
+      path: '/api/track-id/prints'
+      fullPath: '/api/track-id/prints'
+      preLoaderRoute: typeof ApiTrackIdPrintsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/tracked-links/$token': {
       id: '/api/tracked-links/$token'
       path: '/api/tracked-links/$token'
@@ -1738,6 +1810,13 @@ declare module '@tanstack/react-router' {
       path: '/api/traefik/config'
       fullPath: '/api/traefik/config'
       preLoaderRoute: typeof ApiTraefikConfigRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/fingerprint/$version/$': {
+      id: '/fingerprint/$version/$'
+      path: '/fingerprint/$version/$'
+      fullPath: '/fingerprint/$version/$'
+      preLoaderRoute: typeof FingerprintVersionSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/fonts/$family/$file': {
@@ -2114,6 +2193,7 @@ const AuthedSettingsRouteWithChildren = AuthedSettingsRoute._addFileChildren(
 )
 
 interface AuthedRouteChildren {
+  AuthedFingerprintsRoute: typeof AuthedFingerprintsRoute
   AuthedFollowingRoute: typeof AuthedFollowingRoute
   AuthedLikesRoute: typeof AuthedLikesRoute
   AuthedMessagesRoute: typeof AuthedMessagesRouteWithChildren
@@ -2127,6 +2207,7 @@ interface AuthedRouteChildren {
 }
 
 const AuthedRouteChildren: AuthedRouteChildren = {
+  AuthedFingerprintsRoute: AuthedFingerprintsRoute,
   AuthedFollowingRoute: AuthedFollowingRoute,
   AuthedLikesRoute: AuthedLikesRoute,
   AuthedMessagesRoute: AuthedMessagesRouteWithChildren,
@@ -2181,8 +2262,11 @@ const rootRouteChildren: RootRouteChildren = {
   ApiMobileMeRoute: ApiMobileMeRoute,
   ApiMobileMessagingRoute: ApiMobileMessagingRoute,
   ApiMobileThemeRoute: ApiMobileThemeRoute,
+  ApiTrackIdFingerprintsRoute: ApiTrackIdFingerprintsRoute,
+  ApiTrackIdPrintsRoute: ApiTrackIdPrintsRoute,
   ApiTrackedLinksTokenRoute: ApiTrackedLinksTokenRoute,
   ApiTraefikConfigRoute: ApiTraefikConfigRoute,
+  FingerprintVersionSplatRoute: FingerprintVersionSplatRoute,
   FontsFamilyFileRoute: FontsFamilyFileRoute,
   ApiBillingPatreonCallbackRoute: ApiBillingPatreonCallbackRoute,
   ApiBillingPatreonConnectRoute: ApiBillingPatreonConnectRoute,

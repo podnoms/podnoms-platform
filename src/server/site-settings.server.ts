@@ -11,6 +11,7 @@ import { z } from 'zod'
 import { landingCopySchema } from '~/lib/branding-schema'
 import { defaultImageModerationLimits, imageModerationSchema } from '~/lib/image-moderation'
 import { siteThemeSchema } from '~/lib/theme-schema'
+import { tuneIdEngines } from '~/lib/track-id'
 import { db } from '~/server/db/client.server'
 import { siteSettings } from '~/server/db/schema'
 import { logger } from '~/server/logger.server'
@@ -68,6 +69,10 @@ const settingSchemas = {
   patreonWebhookSecret: z.string().nullable(),
   patreonCampaignId: z.string().nullable(),
   patreonUrl: z.string().nullable(),
+  // Which engine the owner's Tune ID button asks (see track-id.server.ts).
+  tuneIdEngine: z.enum(tuneIdEngines),
+  // How many tracks one user may fingerprint into Tune ID's library a day.
+  fingerprintTracksPerDay: z.number().int(),
 }
 
 export type SiteSettings = { [K in keyof typeof settingSchemas]: z.infer<(typeof settingSchemas)[K]> }
@@ -107,6 +112,8 @@ export const defaultSiteSettings: SiteSettings = {
   patreonWebhookSecret: null,
   patreonCampaignId: null,
   patreonUrl: null,
+  tuneIdEngine: 'panako',
+  fingerprintTracksPerDay: 10_000,
 }
 
 const isSettingName = (key: string): key is SettingName => Object.hasOwn(settingSchemas, key)
