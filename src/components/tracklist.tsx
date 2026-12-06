@@ -1,7 +1,7 @@
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { Icons } from '~/components/icons'
 import { formatClock } from '~/lib/format'
-import { currentTrackIndex, trackName, type Track } from '~/lib/tracklist'
+import { currentTrackIndex, trackName, tracklistRows, type Track } from '~/lib/tracklist'
 import { cn } from '~/lib/utils'
 
 // Whether listeners have minimised tracklists, remembered in this browser for
@@ -44,7 +44,8 @@ export function Tracklist({
   action?: ReactNode
 }) {
   // Only marked while it plays (or is paused part way), not before it's started.
-  const current = position > 0 || playing ? currentTrackIndex(tracks, position) : null
+  const started = position > 0 || playing
+  const current = started ? currentTrackIndex(tracks, position) : null
   const listId = useId()
   // Open on the server's render; the browser's choice applies once it loads.
   const [minimised, setMinimised] = useState(false)
@@ -81,7 +82,25 @@ export function Tracklist({
         {action}
       </div>
       <ol id={listId} hidden={minimised} className="-mx-2 flex max-w-prose flex-col">
-        {tracks.map((track, index) => {
+        {tracklistRows(tracks).map((row) => {
+          if (row.kind === 'gap') {
+            const isCurrent = current === null && started && position >= row.startSeconds && position < row.endSeconds
+            return (
+              <li
+                key={`gap-${row.startSeconds}`}
+                aria-current={isCurrent ? 'true' : undefined}
+                className={cn('flex items-baseline gap-3 rounded-lg px-2 py-1.5', isCurrent && 'bg-primary/10')}
+              >
+                <span className="w-6 shrink-0" />
+                <StartTime seconds={row.startSeconds} onSeek={onSeek} />
+                <span className="min-w-0 text-sm text-muted-foreground">Unknown</span>
+                {isCurrent && playing && (
+                  <span className="ml-auto shrink-0 text-xs font-medium text-primary">Now playing</span>
+                )}
+              </li>
+            )
+          }
+          const { track, index, number } = row
           const isCurrent = index === current
           return (
             <li
@@ -89,16 +108,9 @@ export function Tracklist({
               aria-current={isCurrent ? 'true' : undefined}
               className={cn('flex items-baseline gap-3 rounded-lg px-2 py-1.5', isCurrent && 'bg-primary/10')}
             >
-              <span className="w-6 shrink-0 text-right text-sm text-muted-foreground tabular-nums">{index + 1}</span>
+              <span className="w-6 shrink-0 text-right text-sm text-muted-foreground tabular-nums">{number}</span>
               {track.startSeconds != null ? (
-                <button
-                  type="button"
-                  onClick={() => onSeek(track.startSeconds!)}
-                  className="w-16 shrink-0 rounded-sm text-left text-sm text-primary tabular-nums outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                  title={`Play from ${formatClock(track.startSeconds)}`}
-                >
-                  {formatClock(track.startSeconds)}
-                </button>
+                <StartTime seconds={track.startSeconds} onSeek={onSeek} />
               ) : (
                 tracks.some((other) => other.startSeconds != null) && <span className="w-16 shrink-0" />
               )}
@@ -115,6 +127,20 @@ export function Tracklist({
         })}
       </ol>
     </section>
+  )
+}
+
+// Where a row starts, playing from there when pressed.
+function StartTime({ seconds, onSeek }: { seconds: number; onSeek: (seconds: number) => void }) {
+  return (
+    <button
+      type="button"
+      onClick={() => onSeek(seconds)}
+      className="w-16 shrink-0 rounded-sm text-left text-sm text-primary tabular-nums outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      title={`Play from ${formatClock(seconds)}`}
+    >
+      {formatClock(seconds)}
+    </button>
   )
 }
 

@@ -1048,6 +1048,14 @@ export const episodeTracks = pgTable(
     title: text('title').notNull(),
     startSeconds: integer('startSeconds'),
     endSeconds: integer('endSeconds'),
+    // Admins' tracks to add to Tune ID's library, as a clip of this episode
+    // (see tracklist-clips.server.ts): the clip's track ID in the service, and
+    // what it was sent as (times and tags), so a change sends it again; or why
+    // it couldn't be added.
+    tuneId: boolean('tuneId').notNull().default(false),
+    tuneIdTrack: integer('tuneIdTrack'),
+    tuneIdSentAs: text('tuneIdSentAs'),
+    tuneIdError: text('tuneIdError'),
     createdAt: timestamp('createdAt', { mode: 'date', withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [index('episode_track_episodeId_position_idx').on(table.episodeId, table.position)],

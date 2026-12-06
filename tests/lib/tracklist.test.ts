@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { currentTrackIndex, parseClock, parseTracklistText, trackSchema } from '~/lib/tracklist'
+import { currentTrackIndex, parseClock, tracklistRows, clipTimes, parseTracklistText, trackSchema } from '~/lib/tracklist'
 
 describe('parseClock', () => {
   it('reads m:ss, mm:ss and h:mm:ss', () => {
@@ -74,5 +74,38 @@ describe('currentTrackIndex', () => {
 
   it('is none without times', () => {
     expect(currentTrackIndex([{ startSeconds: null, endSeconds: null }], 100)).toBeNull()
+  })
+})
+
+describe('tracklistRows', () => {
+  const track = (startSeconds: number | null, endSeconds: number | null) => ({ startSeconds, endSeconds })
+
+  it('puts a gap where a track ends before the next starts', () => {
+    const rows = tracklistRows([track(0, 500), track(500, 900), track(1660, 1900)])
+    expect(rows.map((row) => (row.kind === 'gap' ? ['gap', row.startSeconds, row.endSeconds, row.before] : row.number))).toEqual([
+      1,
+      2,
+      ['gap', 900, 1660, 2],
+      3,
+    ])
+  })
+
+  it('leaves tracks without end times as they are', () => {
+    const rows = tracklistRows([track(0, null), track(300, null), track(null, null)])
+    expect(rows.map((row) => row.kind)).toEqual(['track', 'track', 'track'])
+  })
+})
+
+describe('clipTimes', () => {
+  const track = (startSeconds: number | null, endSeconds: number | null = null) => ({ startSeconds, endSeconds })
+
+  it('runs to the track’s end, the next start or the episode’s end', () => {
+    const tracks = [track(600), track(0, 240), track(1200, 1500), track(null)]
+    expect(clipTimes(tracks, 1, 3600)).toEqual({ startSeconds: 0, endSeconds: 240 })
+    expect(clipTimes(tracks, 0, 3600)).toEqual({ startSeconds: 600, endSeconds: 1200 })
+    expect(clipTimes(tracks, 2, 3600)).toEqual({ startSeconds: 1200, endSeconds: 1500 })
+    expect(clipTimes([track(1200)], 0, 3600.7)).toEqual({ startSeconds: 1200, endSeconds: 3600 })
+    expect(clipTimes([track(1200)], 0, null)).toBeNull()
+    expect(clipTimes(tracks, 3, 3600)).toBeNull()
   })
 })

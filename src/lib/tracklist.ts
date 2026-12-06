@@ -15,6 +15,8 @@ export const trackSchema = z
     title: z.string().trim().min(1, 'Give the track a name').max(trackFieldMaxLength),
     startSeconds: seconds,
     endSeconds: seconds,
+    // An admin's choice to add the track to Tune ID's library (see tracklist-clips.server.ts).
+    tuneId: z.boolean().optional(),
   })
   .refine((track) => track.startSeconds == null || track.endSeconds == null || track.endSeconds > track.startSeconds, {
     message: 'A track has to end after it starts',
@@ -29,6 +31,10 @@ export const saveTracklistSchema = z.object({
 })
 
 export type Track = TrackInput & { id: string }
+
+// Where a track added to Tune ID is in Tune ID's library, for its owner.
+export type TuneIdState = 'added' | 'pending' | 'failed'
+
 
 // "1:05", "12:30" or "2:00:10" (and "75:00", for those who count in minutes)
 // as seconds; null for anything else, blank included.
@@ -90,4 +96,38 @@ export function currentTrackIndex(tracks: Pick<Track, 'startSeconds' | 'endSecon
 // "Artist – Title", or the title alone.
 export function trackName(track: Pick<Track, 'artist' | 'title'>) {
   return track.artist ? `${track.artist} – ${track.title}` : track.title
+}
+
+export type TracklistRow<T> =
+  | { kind: 'track'; track: T; number: number; index: number }
+  // `before`: the index of the track after the gap.
+  | { kind: 'gap'; startSeconds: number; endSeconds: number; before: number }
+
+// A tracklist as listeners see it: its tracks, numbered, with a gap wherever
+// one track ends before the next starts, where nothing's known.
+export function tracklistRows<T extends Pick<Track, 'startSeconds' | 'endSeconds'>>(tracks: T[]): TracklistRow<T>[] {
+  const rows: TracklistRow<T>[] = []
+  for (const [index, track] of tracks.entries()) {
+    const before = tracks[index - 1]
+    if (before?.endSeconds != null && track.startSeconds != null && track.startSeconds > before.endSeconds) {
+      rows.push({ kind: 'gap', startSeconds: before.endSeconds, endSeconds: track.startSeconds, before: index })
+    }
+    rows.push({ kind: 'track', track, number: index + 1, index })
+  }
+  return rows
+}
+
+// The stretch of the episode a track plays in, for adding it to Tune ID: from
+// its start to its end, or else the next track's start, or else the end of the
+// episode. Null without a start.
+export function clipTimes(
+  tracks: Pick<Track, 'startSeconds' | 'endSeconds'>[],
+  index: number,
+  duration: number | null,
+): { startSeconds: number; endSeconds: number } | null {
+  const start = tracks[index]!.startSeconds
+  if (start == null) return null
+  const next = tracks.flatMap((track) => (track.startSeconds != null && track.startSeconds > start ? [track.startSeconds] : []))
+  const end = tracks[index]!.endSeconds ?? (next.length ? Math.min(...next) : duration)
+  return end != null && end > start ? { startSeconds: start, endSeconds: Math.floor(end) } : null
 }
