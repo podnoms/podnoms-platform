@@ -91,3 +91,22 @@ export function currentTrackIndex(tracks: Pick<Track, 'startSeconds' | 'endSecon
 export function trackName(track: Pick<Track, 'artist' | 'title'>) {
   return track.artist ? `${track.artist} – ${track.title}` : track.title
 }
+
+export type TracklistRow<T> =
+  | { kind: 'track'; track: T; number: number; index: number }
+  // `before`: the index of the track after the gap.
+  | { kind: 'gap'; startSeconds: number; endSeconds: number; before: number }
+
+// A tracklist as listeners see it: its tracks, numbered, with a gap wherever
+// one track ends before the next starts, where nothing's known.
+export function tracklistRows<T extends Pick<Track, 'startSeconds' | 'endSeconds'>>(tracks: T[]): TracklistRow<T>[] {
+  const rows: TracklistRow<T>[] = []
+  for (const [index, track] of tracks.entries()) {
+    const before = tracks[index - 1]
+    if (before?.endSeconds != null && track.startSeconds != null && track.startSeconds > before.endSeconds) {
+      rows.push({ kind: 'gap', startSeconds: before.endSeconds, endSeconds: track.startSeconds, before: index })
+    }
+    rows.push({ kind: 'track', track, number: index + 1, index })
+  }
+  return rows
+}

@@ -36,6 +36,7 @@ import {
   parseClock,
   parseTracklistText,
   trackFieldMaxLength,
+  tracklistRows,
   type Track,
   type TrackInput,
 } from '~/lib/tracklist'
@@ -157,10 +158,16 @@ export function TracklistEditor({
   }, [focusRow])
 
   function add() {
-    // While it's playing, a new track starts where the player is.
-    const start = position !== null ? formatClock(position) : ''
+    insert(rows.length)
+  }
+
+  // A new row at `at`. While it's playing, it starts where the player is;
+  // otherwise at `from`, when given (where the track before it ends).
+  function insert(at: number, from?: number | null) {
+    const seconds = position ?? from ?? null
+    const start = seconds !== null ? formatClock(seconds) : ''
     const key = crypto.randomUUID()
-    setRows((current) => [...current, { key, artist: '', title: '', start, end: '' }])
+    setRows((current) => [...current.slice(0, at), { key, artist: '', title: '', start, end: '' }, ...current.slice(at)])
     setSelected(key)
     setFocusRow(key)
   }
@@ -244,7 +251,7 @@ export function TracklistEditor({
       {rows.length > 0 && (
         <div className="flex flex-col rounded-xl border bg-card">
           {/* Column labels for wide screens; on narrow ones each field has a placeholder. */}
-          <div className="hidden grid-cols-[2rem_1.5rem_minmax(0,1fr)_minmax(0,1.4fr)_8.5rem_6rem_2rem] gap-2 border-b px-3 py-2 text-xs font-medium text-muted-foreground md:grid">
+          <div className="hidden grid-cols-[2rem_1.5rem_minmax(0,1fr)_minmax(0,1.4fr)_8.5rem_6rem_4rem] gap-2 border-b px-3 py-2 text-xs font-medium text-muted-foreground md:grid">
             <span />
             <span>#</span>
             <span>Artist</span>
@@ -256,20 +263,40 @@ export function TracklistEditor({
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
             <SortableContext items={rows.map((row) => row.key)} strategy={verticalListSortingStrategy}>
               <ol ref={listRef} onKeyDown={onKeyDown} className="flex flex-col divide-y">
-                {rows.map((row, index) => (
-                  <TrackRow
-                    key={row.key}
-                    row={row}
-                    index={index}
-                    problem={showProblems ? checked[index]!.problem : {}}
-                    selected={row.key === selected}
-                    playing={index === playingIndex}
-                    onSelect={() => setSelected(row.key)}
-                    position={position}
-                    onChange={(change) => update(row.key, change)}
-                    onRemove={() => setRows((current) => current.filter((other) => other.key !== row.key))}
-                  />
-                ))}
+                {tracklistRows(draftTracks(rows)).map((entry, at) => {
+                  if (entry.kind === 'gap') {
+                    return (
+                      <Gap
+                        key={`gap-${at}`}
+                        startSeconds={entry.startSeconds}
+                        endSeconds={entry.endSeconds}
+                        disabled={rows.length >= maxTracks}
+                        onAdd={() => insert(entry.before, entry.startSeconds)}
+                      />
+                    )
+                  }
+                  const { index } = entry
+                  const row = rows[index]!
+                  return (
+                    <TrackRow
+                      key={row.key}
+                      row={row}
+                      index={index}
+                      problem={showProblems ? checked[index]!.problem : {}}
+                      selected={row.key === selected}
+                      playing={index === playingIndex}
+                      onSelect={() => setSelected(row.key)}
+                      position={position}
+                      onChange={(change) => update(row.key, change)}
+                      onInsert={
+                        rows.length < maxTracks
+                          ? () => insert(index + 1, draftTracks([row])[0]!.endSeconds)
+                          : undefined
+                      }
+                      onRemove={() => setRows((current) => current.filter((other) => other.key !== row.key))}
+                    />
+                  )
+                })}
               </ol>
             </SortableContext>
           </DndContext>
@@ -330,6 +357,7 @@ function TrackRow({
   playing,
   onSelect,
   onChange,
+  onInsert,
   onRemove,
 }: {
   row: Row
@@ -342,6 +370,8 @@ function TrackRow({
   onSelect: () => void
   position: number | null
   onChange: (change: Partial<Row>) => void
+  // Adds a track below this one; left out when the list is full.
+  onInsert?: () => void
   onRemove: () => void
 }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
@@ -365,14 +395,14 @@ function TrackRow({
       onPointerDown={onSelect}
       aria-current={selected ? 'true' : undefined}
       className={cn(
-        'relative flex flex-col gap-1 bg-card px-3 py-2',
+        'group relative flex flex-col gap-1 bg-card px-3 py-2',
         // The selected track: a bar on its edge, matching its handles on the waveform.
         selected && 'bg-primary/5 shadow-[inset_3px_0_0_var(--color-primary)]',
         playing && !selected && 'bg-muted/60',
         isDragging && 'z-10 rounded-lg shadow-lg ring-1 ring-border',
       )}
     >
-      <div className="grid grid-cols-[2rem_1.5rem_minmax(0,1fr)_2rem] items-center gap-2 md:grid-cols-[2rem_1.5rem_minmax(0,1fr)_minmax(0,1.4fr)_8.5rem_6rem_2rem]">
+      <div className="grid grid-cols-[2rem_1.5rem_minmax(0,1fr)_4rem] items-center gap-2 md:grid-cols-[2rem_1.5rem_minmax(0,1fr)_minmax(0,1.4fr)_8.5rem_6rem_4rem]">
         <button
           type="button"
           ref={setActivatorNodeRef}
@@ -456,6 +486,18 @@ function TrackRow({
           />
         </div>
         <div className="flex justify-end max-md:col-start-4 max-md:row-start-1">
+          {onInsert && (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="text-muted-foreground focus-visible:opacity-100 md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100"
+              title="Add a track below"
+              onClick={onInsert}
+            >
+              <Icons.add />
+              <span className="sr-only">Add a track below {label}</span>
+            </Button>
+          )}
           <Button
             variant="ghost"
             size="icon-sm"
@@ -473,6 +515,32 @@ function TrackRow({
           {messages.join(' · ')}
         </p>
       )}
+    </li>
+  )
+}
+
+// Between two tracks, where one ends before the next starts: nothing's known
+// there, so it's a place to add one.
+function Gap({
+  startSeconds,
+  endSeconds,
+  disabled,
+  onAdd,
+}: {
+  startSeconds: number
+  endSeconds: number
+  disabled: boolean
+  onAdd: () => void
+}) {
+  return (
+    <li className="flex items-center gap-2 bg-muted/30 py-1 pr-3 pl-[4.5rem] text-sm text-muted-foreground">
+      <span className="tabular-nums">
+        Unknown · {formatClock(startSeconds)}–{formatClock(endSeconds)}
+      </span>
+      <Button variant="ghost" size="sm" className="ml-auto h-7" disabled={disabled} onClick={onAdd}>
+        <Icons.add />
+        Add a track here
+      </Button>
     </li>
   )
 }

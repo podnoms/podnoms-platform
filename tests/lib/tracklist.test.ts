@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { currentTrackIndex, parseClock, parseTracklistText, trackSchema } from '~/lib/tracklist'
+import { currentTrackIndex, parseClock, tracklistRows, parseTracklistText, trackSchema } from '~/lib/tracklist'
 
 describe('parseClock', () => {
   it('reads m:ss, mm:ss and h:mm:ss', () => {
@@ -74,5 +74,24 @@ describe('currentTrackIndex', () => {
 
   it('is none without times', () => {
     expect(currentTrackIndex([{ startSeconds: null, endSeconds: null }], 100)).toBeNull()
+  })
+})
+
+describe('tracklistRows', () => {
+  const track = (startSeconds: number | null, endSeconds: number | null) => ({ startSeconds, endSeconds })
+
+  it('puts a gap where a track ends before the next starts', () => {
+    const rows = tracklistRows([track(0, 500), track(500, 900), track(1660, 1900)])
+    expect(rows.map((row) => (row.kind === 'gap' ? ['gap', row.startSeconds, row.endSeconds, row.before] : row.number))).toEqual([
+      1,
+      2,
+      ['gap', 900, 1660, 2],
+      3,
+    ])
+  })
+
+  it('leaves tracks without end times as they are', () => {
+    const rows = tracklistRows([track(0, null), track(300, null), track(null, null)])
+    expect(rows.map((row) => row.kind)).toEqual(['track', 'track', 'track'])
   })
 })
