@@ -270,6 +270,7 @@ describe('migrations', () => {
       'site_settings',
       'subscription',
       'tag',
+      'track_id_run',
       'tracked_link',
       'user',
       'user_block',

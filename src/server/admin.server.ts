@@ -20,15 +20,17 @@ import { imageModerationEnabled } from '~/server/image-moderation.server'
 import { cloudflare, listOpenReports } from '~/server/reports.server'
 import { getSiteSettings, updateSiteSettings } from '~/server/site-settings.server'
 import { getBranding } from '~/server/branding.server'
+import { listTrackIdRuns } from '~/server/track-id-runs.server'
 import { trackIdEnabled, trackIdLibrary } from '~/server/track-id.server'
 
 export async function getAdminOverview() {
-  const [settings, fetcher, reports, showRows, trackIdPrints, userRows] = await Promise.all([
+  const [settings, fetcher, reports, showRows, trackIdPrints, trackIdRunRows, userRows] = await Promise.all([
     getSiteSettings(),
     fetcherHealth(),
     listOpenReports(),
     listAdminShows(),
     trackIdLibrary(),
+    listTrackIdRuns(),
     db
       .select({
         id: users.id,
@@ -88,6 +90,8 @@ export async function getAdminOverview() {
       engine: settings.tuneIdEngine,
       // Its library from uploaded prints, or null if it can't be reached.
       library: trackIdPrints,
+      // Mixes admins have had identified, newest first.
+      runs: trackIdRunRows,
     },
   }
 }

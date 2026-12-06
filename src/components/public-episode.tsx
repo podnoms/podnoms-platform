@@ -6,6 +6,7 @@ import { EpisodeComments, WaveformCommentBox } from '~/components/episode-commen
 import { Icons } from '~/components/icons'
 import { LikeButton } from '~/components/like-button'
 import { ReportImageButton } from '~/components/report-image-button'
+import { IdentifyMixButton } from '~/components/identify-mix-button'
 import { TuneIdDialog } from '~/components/tune-id-dialog'
 import { usePlayer } from '~/components/player/player-provider'
 import { Waveform } from '~/components/player/waveform'
@@ -44,6 +45,13 @@ export function PublicEpisode({ page, standalone = false }: { page: EpisodePageD
   // Where the owner asked Tune ID about, while its dialog is open.
   const [tuneIdAt, setTuneIdAt] = useState<number | null>(null)
   const canTuneId = page.canTuneId && !standalone && !onDomain
+  // An admin's whole-mix identification.
+  const identify = !standalone && !onDomain ? page.identify : null
+  const [identifyRun, setIdentifyRun] = useState(identify?.run ?? null)
+  useEffect(() => setIdentifyRun(identify?.run ?? null), [identify?.run])
+  // Admins hear what a run found while the episode has no tracklist of its own.
+  const hasTracklist = page.tracks.some((track) => track.startSeconds != null)
+  const identified = !hasTracklist && identifyRun?.tracks?.length ? identifyRun.tracks : null
   // Where the listener clicked the waveform's comment band, while its box is open.
   const [commentAt, setCommentAt] = useState<number | null>(null)
 
@@ -276,10 +284,19 @@ export function PublicEpisode({ page, standalone = false }: { page: EpisodePageD
             <span>{duration ? formatClock(duration) : '--:--'}</span>
           </div>
         )}
-        {(page.tracks.length > 0 || canTuneId) && (
+        {(page.tracks.length > 0 || canTuneId || identify) && (
           <div className="flex min-h-7 items-center gap-2">
             <div className="min-w-0 flex-1">
-              <NowPlayingTrack tracks={page.tracks} position={position} playing={isPlaying} />
+              {identified ? (
+                <NowPlayingTrack
+                  tracks={identified}
+                  position={position}
+                  playing={isPlaying}
+                  title="Found by Identify tracks"
+                />
+              ) : (
+                <NowPlayingTrack tracks={page.tracks} position={position} playing={isPlaying} />
+              )}
             </div>
             {canTuneId && (
               <Button
@@ -293,6 +310,7 @@ export function PublicEpisode({ page, standalone = false }: { page: EpisodePageD
                 Tune ID
               </Button>
             )}
+            {identify && <IdentifyMixButton episodeId={episode.id} run={identifyRun} onRunChange={setIdentifyRun} />}
           </div>
         )}
         {canTuneId && (

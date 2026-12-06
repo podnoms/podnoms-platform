@@ -15,6 +15,7 @@ import { updateGeoipDatabase } from '~/server/geoip.server'
 import { pruneNotifications } from '~/server/inbox.server'
 import { pruneListeningHistory } from '~/server/listening-history.server'
 import { cleanUpMedia } from '~/server/media-cleanup.server'
+import { runTrackIdJob } from '~/server/track-id-runs.server'
 import { logger, reportError } from '~/server/logger.server'
 import { updateYtDlp } from '~/server/ytdlp-update.server'
 
@@ -39,6 +40,8 @@ const jobs = {
   'deleted-purge': () => purgeDeletedShows(),
   // Upgrades yt-dlp in place (with YTDLP_PIP), between downloads.
   'ytdlp-update': () => updateYtDlp(),
+  // Queued by an admin: identifies the tracks in a mix (see track-id-runs.server.ts).
+  'track-id': (data) => runTrackIdJob(String(data.runId)),
 } satisfies Record<string, (data: Record<string, unknown>) => Promise<unknown>>
 
 export type JobName = keyof typeof jobs
@@ -126,9 +129,9 @@ export async function runJob(name: JobName, data: Record<string, unknown> = {}) 
 
 // Queues a job if there's a queue: false without one (no REDIS_URL), for the
 // caller to do the work itself.
-export async function queueJob(name: JobName, data: Record<string, unknown>) {
+export async function queueJob(name: JobName, data: Record<string, unknown>, options: { attempts?: number } = {}) {
   const running = await startJobs()
   if (!running) return false
-  await running.queue.add(name, data)
+  await running.queue.add(name, data, options)
   return true
 }

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useRouter } from '@tanstack/react-router'
+import { TrackIdRunsCard } from '~/components/admin-track-id-runs'
 import { Icons } from '~/components/icons'
 import { Alert, AlertDescription, AlertTitle } from '~/components/ui/alert'
 import { Badge } from '~/components/ui/badge'
@@ -21,6 +22,7 @@ import {
   type TuneIdEngine,
 } from '~/lib/track-id'
 import { isAbort, uploadFileInParts } from '~/lib/upload'
+import type { TrackIdRunRow } from '~/server/track-id-runs.server'
 import type { PrintsLibrary } from '~/server/track-id.server'
 
 type Library = { tracks: number; libraries: PrintsLibrary[] }
@@ -29,11 +31,12 @@ type TrackId = {
   enabled: boolean
   engine: TuneIdEngine
   library: Library | null
+  runs: TrackIdRunRow[]
 }
 
 // The admin page's Tune ID tab: which engine owners' Tune ID button asks, the
-// library Panako matches against (uploaded as prints files), and how to make
-// a prints file.
+// mixes admins have had identified, the library Panako matches against
+// (uploaded as prints files), and how to make a prints file.
 export function AdminTrackId({ trackId }: { trackId: TrackId }) {
   if (!trackId.enabled) {
     return (
@@ -57,6 +60,7 @@ export function AdminTrackId({ trackId }: { trackId: TrackId }) {
         </Alert>
       )}
       <EngineCard engine={trackId.engine} />
+      <TrackIdRunsCard initial={trackId.runs} />
       <LibraryCard initial={trackId.library} />
       <HowToCard />
     </>

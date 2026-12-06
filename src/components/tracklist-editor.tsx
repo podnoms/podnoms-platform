@@ -31,6 +31,7 @@ import { Textarea } from '~/components/ui/textarea'
 import { saveMyTracklist } from '~/functions/tracklist'
 import { formatClock, pluralise } from '~/lib/format'
 import {
+  currentTrackIndex,
   maxTracks,
   parseClock,
   parseTracklistText,
@@ -90,6 +91,17 @@ export function useTracklistDraft(tracks: Track[]) {
 
 export type TracklistDraft = ReturnType<typeof useTracklistDraft>
 
+// The draft's rows as tracks, as far as their times can be read: for showing
+// what's playing while it's being edited, before it's saved.
+export function draftTracks(rows: Row[]) {
+  return rows.map((row) => ({
+    artist: row.artist.trim() || null,
+    title: row.title.trim(),
+    startSeconds: row.start.trim() ? parseClock(row.start) : null,
+    endSeconds: row.end.trim() ? parseClock(row.end) : null,
+  }))
+}
+
 // An episode's tracklist on its manage page: the tracks played in it, which
 // can be typed in, pasted as text, timed on the waveform, put in order by
 // dragging and saved together. Optional, so with none it's just a way to
@@ -121,6 +133,11 @@ export function TracklistEditor({
   }
 
   const checked = rows.map((row) => check(row, duration))
+  // The track the player is in, once it has started.
+  const playingIndex = useMemo(
+    () => (position !== null && position > 0 ? currentTrackIndex(draftTracks(rows), position) : null),
+    [rows, position],
+  )
   const valid = checked.every((result) => result.track)
   const strip = (list: Row[]) => JSON.stringify(list.map(({ key: _, ...row }) => row))
   const dirty = strip(rows) !== strip(saved)
@@ -246,6 +263,7 @@ export function TracklistEditor({
                     index={index}
                     problem={showProblems ? checked[index]!.problem : {}}
                     selected={row.key === selected}
+                    playing={index === playingIndex}
                     onSelect={() => setSelected(row.key)}
                     position={position}
                     onChange={(change) => update(row.key, change)}
@@ -309,6 +327,7 @@ function TrackRow({
   problem,
   position,
   selected,
+  playing,
   onSelect,
   onChange,
   onRemove,
@@ -318,6 +337,8 @@ function TrackRow({
   problem: RowProblem
   // The track being worked on, whose handles the waveform shows; focusing a row selects it.
   selected: boolean
+  // The track the player is in.
+  playing: boolean
   onSelect: () => void
   position: number | null
   onChange: (change: Partial<Row>) => void
@@ -347,6 +368,7 @@ function TrackRow({
         'relative flex flex-col gap-1 bg-card px-3 py-2',
         // The selected track: a bar on its edge, matching its handles on the waveform.
         selected && 'bg-primary/5 shadow-[inset_3px_0_0_var(--color-primary)]',
+        playing && !selected && 'bg-muted/60',
         isDragging && 'z-10 rounded-lg shadow-lg ring-1 ring-border',
       )}
     >
@@ -361,7 +383,14 @@ function TrackRow({
         >
           <Icons.dragHandle className="size-4" />
         </button>
-        <span className="text-sm text-muted-foreground tabular-nums">{index + 1}</span>
+        {playing ? (
+          <span className="flex text-primary" title="Playing">
+            <Icons.tuneId className="size-4" aria-hidden />
+            <span className="sr-only">{index + 1}, playing</span>
+          </span>
+        ) : (
+          <span className="text-sm text-muted-foreground tabular-nums">{index + 1}</span>
+        )}
         <Input
           aria-label={`Artist of ${label}`}
           data-row={row.key}

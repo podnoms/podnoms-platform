@@ -9,7 +9,8 @@
 // - The library is fingerprints, never audio: DJs make a prints file of their
 //   music folder with the service's `prints` command, and admins upload it on
 //   the admin page's Tune ID tab, which stages it here for the service to load.
-// - identifyEpisodeTracks makes a whole tracklist with Panako (not yet offered).
+// - identifyEpisodeTracks makes a whole tracklist with Panako, which admins run
+//   on an episode as a job (see track-id-runs.server.ts).
 import '@tanstack/react-start/server-only'
 import { randomUUID } from 'node:crypto'
 import { access, rm, stat } from 'node:fs/promises'
@@ -17,9 +18,9 @@ import { and, eq } from 'drizzle-orm'
 import { z } from 'zod'
 import { env } from '~/env'
 import { maxPrintsBytes, printsLibraryNameMaxLength } from '~/lib/track-id'
-import { trackFieldMaxLength, type TrackInput } from '~/lib/tracklist'
+import { trackFieldMaxLength } from '~/lib/tracklist'
 import { db } from '~/server/db/client.server'
-import { episodes, shows } from '~/server/db/schema'
+import { episodes, shows, type IdentifiedTrackRow } from '~/server/db/schema'
 import { getSiteSettings } from '~/server/site-settings.server'
 import {
   ensureTrackIdDir,
@@ -54,15 +55,15 @@ export class TrackIdError extends Error {
   }
 }
 
-// The user's ready episode, with the path of its audio inside MEDIA_DIR as the
-// service is given it: its master as it came, or its MP3 for episodes made
-// before masters were kept.
-async function ownEpisodeFile(userId: string, episodeId: string) {
+// The ready episode (the owner's, if `ownerId` is given), with the path of its
+// audio inside MEDIA_DIR as the service is given it: its master as it came, or
+// its MP3 for episodes made before masters were kept.
+async function episodeFile(episodeId: string, ownerId?: string) {
   if (!config.url) throw new TrackIdError('Track identification isn’t set up')
   const [episode] = await db
     .select({ id: episodes.id, status: episodes.status, durationSeconds: episodes.durationSeconds })
     .from(episodes)
-    .innerJoin(shows, and(eq(shows.id, episodes.showId), eq(shows.userId, userId)))
+    .innerJoin(shows, and(eq(shows.id, episodes.showId), ownerId ? eq(shows.userId, ownerId) : undefined))
     .where(eq(episodes.id, episodeId))
     .limit(1)
   if (!episode) throw new TrackIdError('Episode not found')
@@ -108,12 +109,73 @@ const identifySchema = z.object({
   ),
 })
 
-export type IdentifiedTrack = TrackInput & { score: number; tempo: number }
+// A track found in a mix: always placed, with how sure the match was and the
+// track's speed in the mix against the original, as a percentage change.
+export type IdentifiedTrack = IdentifiedTrackRow
 
-// The tracks found in the user's episode, in the order they play.
-export async function identifyEpisodeTracks(userId: string, episodeId: string): Promise<IdentifiedTrack[]> {
-  const { episode, path } = await ownEpisodeFile(userId, episodeId)
-  const { tracks } = identifySchema.parse(await callService('/identify', { path }, identifyTimeoutMs))
+// The service's answer to /identify, which it sends a line of JSON at a time:
+// how far into the mix it has got (`at`, in seconds), then the tracks or why
+// it failed.
+async function streamIdentify(path: string, onAt: (seconds: number) => void) {
+  if (!config.url) throw new TrackIdError('Track identification isn’t set up')
+  const response = await fetch(`${config.url}/identify`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${config.secret}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ path, stream: true }),
+    signal: AbortSignal.timeout(identifyTimeoutMs),
+  }).catch((error: unknown) => {
+    throw new TrackIdError(`Couldn’t reach the track identifier: ${error instanceof Error ? error.message : error}`)
+  })
+  if (!response.ok || !response.body) {
+    const json = (await response.json().catch(() => null)) as { error?: unknown } | null
+    const reason = typeof json?.error === 'string' ? json.error : `The track identifier failed (${response.status})`
+    throw new TrackIdError(reason, response.status)
+  }
+  // The answer, once a line holds it.
+  const read = (line: string) => {
+    if (!line.trim()) return null
+    const message = JSON.parse(line) as { at?: unknown; error?: unknown; tracks?: unknown }
+    if (typeof message.at === 'number') onAt(message.at)
+    else if (typeof message.error === 'string') throw new TrackIdError(message.error)
+    else if (message.tracks) return message
+    return null
+  }
+  let buffered = ''
+  const decoder = new TextDecoder()
+  try {
+    for await (const chunk of response.body) {
+      buffered += decoder.decode(chunk, { stream: true })
+      let end: number
+      while ((end = buffered.indexOf('\n')) >= 0) {
+        const answer = read(buffered.slice(0, end))
+        if (answer) return answer
+        buffered = buffered.slice(end + 1)
+      }
+    }
+    const answer = read(buffered + decoder.decode())
+    if (answer) return answer
+  } catch (error) {
+    if (error instanceof TrackIdError) throw error
+    throw new TrackIdError(`Lost the track identifier: ${error instanceof Error ? error.message : error}`)
+  }
+  throw new TrackIdError('The track identifier stopped without an answer')
+}
+
+// The tracks found in the episode, in the order they play. Takes a minute or
+// so for a long mix, and more when the service is busy with another.
+// `onProgress` is told how much of the episode has been gone through (0 to 1)
+// as it goes, when its length is known.
+export async function identifyEpisodeTracks(
+  episodeId: string,
+  onProgress?: (fraction: number) => void,
+): Promise<IdentifiedTrack[]> {
+  const { episode, path } = await episodeFile(episodeId)
+  const length = episode.durationSeconds
+  const { tracks } = identifySchema.parse(
+    await streamIdentify(path, (seconds) => {
+      if (onProgress && length) onProgress(Math.min(1, Math.max(0, seconds / length)))
+    }),
+  )
 
   const end = episode.durationSeconds ?? Infinity
   return tracks
@@ -155,7 +217,7 @@ export async function tuneEpisodeAt(
   episodeId: string,
   seconds: number,
 ): Promise<{ match: TuneMatch | null; busy?: true }> {
-  const { path } = await ownEpisodeFile(userId, episodeId)
+  const { path } = await episodeFile(episodeId, userId)
   const { tuneIdEngine: engine } = await getSiteSettings()
   try {
     return tuneSchema.parse(

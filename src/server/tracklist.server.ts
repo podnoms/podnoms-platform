@@ -32,6 +32,12 @@ export async function saveTracklist(userId: string, episodeId: string, tracks: T
     .where(eq(episodes.id, episodeId))
     .limit(1)
   if (!own) return false
+  await replaceTracklist(episodeId, tracks)
+  return true
+}
+
+// Makes these the episode's tracks, whoever's it is: callers check.
+export async function replaceTracklist(episodeId: string, tracks: TrackInput[]) {
   await db.transaction(async (tx) => {
     await tx.delete(episodeTracks).where(eq(episodeTracks.episodeId, episodeId))
     if (tracks.length === 0) return
@@ -46,5 +52,4 @@ export async function saveTracklist(userId: string, episodeId: string, tracks: T
       })),
     )
   })
-  return true
 }

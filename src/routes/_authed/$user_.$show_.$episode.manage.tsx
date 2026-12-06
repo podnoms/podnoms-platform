@@ -10,7 +10,8 @@ import { ShareButton } from '~/components/share-buttons'
 import { TagList } from '~/components/tag-list'
 import { TrackedLinksCard } from '~/components/tracked-links-card'
 import { TrackRegions } from '~/components/track-regions'
-import { TracklistEditor, useTracklistDraft } from '~/components/tracklist-editor'
+import { NowPlayingTrack } from '~/components/tracklist'
+import { draftTracks, TracklistEditor, useTracklistDraft } from '~/components/tracklist-editor'
 import { ActivityPanel } from '~/components/activity-panel'
 import {
   AlertDialog,
@@ -300,16 +301,30 @@ function EpisodePage() {
               <span>{duration ? formatClock(duration) : '--:--'}</span>
             </div>
           )}
-          {/* Comments are read, written and answered on the public page. */}
-          <Link
-            to="/$user/$show/$episode"
-            params={episodeParams(show, episode.slug)}
-            hash="comments-heading"
-            className="flex w-fit items-center gap-1.5 text-sm text-primary hover:underline"
-          >
-            <Icons.comment className="size-4" />
-            {loaded.commentCount ? `${pluralise(loaded.commentCount, 'comment')} on the public page` : 'Comment on the public page'}
-          </Link>
+          {(tracklist.rows.length > 0 || loaded.commentCount > 0) && (
+            <div className="flex min-h-5 items-center gap-3">
+              <div className="min-w-0 flex-1">
+                {/* From the editor's draft, so changes show before they're saved. */}
+                <NowPlayingTrack
+                  tracks={draftTracks(tracklist.rows).filter((track) => track.title)}
+                  position={position}
+                  playing={isPlaying}
+                />
+              </div>
+              {/* Comments are read and answered on the public page: once there are any, the way to them. */}
+              {loaded.commentCount > 0 && (
+                <Link
+                  to="/$user/$show/$episode"
+                  params={episodeParams(show, episode.slug)}
+                  hash="comments-heading"
+                  className="flex shrink-0 items-center gap-1.5 text-sm text-primary hover:underline"
+                >
+                  <Icons.comment className="size-4" />
+                  {pluralise(loaded.commentCount, 'comment')}
+                </Link>
+              )}
+            </div>
+          )}
         </section>
       )}
       {/* Optional: for mixes and music shows; an empty one isn't shown to listeners.

@@ -379,6 +379,13 @@
       "when": 1796403254132,
       "tag": "0053_shocking_hex",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1796509692097,
+      "tag": "0054_broken_mentor",
+      "breakpoints": true
     }
   ]
 }
