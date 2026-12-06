@@ -98,6 +98,8 @@ import {
   VolumeXIcon,
   XIcon,
   type LucideProps,
+  FingerprintIcon,
+  SquareIcon,
 } from 'lucide-react'
 
 export type IconProps = LucideProps
@@ -144,6 +146,7 @@ export const Icons = {
   more: EllipsisVerticalIcon,
   play: PlayIcon,
   pause: PauseIcon,
+  stop: SquareIcon,
   volumeHigh: Volume2Icon,
   volumeLow: Volume1Icon,
   volumeMuted: VolumeXIcon,
@@ -225,6 +228,7 @@ export const Icons = {
   paste: ClipboardPasteIcon,
   setTime: TimerIcon,
   tuneId: AudioLinesIcon,
+  fingerprints: FingerprintIcon,
   mention: AtSignIcon,
   warning: TriangleAlertIcon,
   report: FlagIcon,

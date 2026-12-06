@@ -1089,6 +1089,23 @@ export const trackIdRuns = pgTable(
   (table) => [index('track_id_run_episodeId_createdAt_idx').on(table.episodeId, table.createdAt)],
 )
 
+// Each user's library in Tune ID's shared one (see fingerprints.server.ts):
+// what they've fingerprinted on /fingerprints, kept by podnoms-fingerprint as
+// a library of its own, which admins can remove.
+export const fingerprintLibraries = pgTable('fingerprint_library', {
+  userId: text('userId')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  // The library's ID in podnoms-fingerprint's catalog.
+  serviceLibraryId: integer('serviceLibraryId').notNull().unique(),
+  tracks: integer('tracks').notNull().default(0),
+  // Tracks sent on `day` (UTC), for the daily limit.
+  day: date('day', { mode: 'string' }).notNull().defaultNow(),
+  tracksToday: integer('tracksToday').notNull().default(0),
+  createdAt: timestamp('createdAt', { mode: 'date', withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updatedAt', { mode: 'date', withTimezone: true }).notNull().defaultNow(),
+})
+
 // Reports of an image on the site (see reports.server.ts): a show's or
 // episode's artwork, or a profile picture.
 export const contentReports = pgTable(

@@ -21,7 +21,8 @@ import { cloudflare, listOpenReports } from '~/server/reports.server'
 import { getSiteSettings, updateSiteSettings } from '~/server/site-settings.server'
 import { getBranding } from '~/server/branding.server'
 import { listTrackIdRuns } from '~/server/track-id-runs.server'
-import { trackIdEnabled, trackIdLibrary } from '~/server/track-id.server'
+import { adminTrackIdLibrary } from '~/server/fingerprints.server'
+import { trackIdEnabled } from '~/server/track-id.server'
 
 export async function getAdminOverview() {
   const [settings, fetcher, reports, showRows, trackIdPrints, trackIdRunRows, userRows] = await Promise.all([
@@ -29,7 +30,7 @@ export async function getAdminOverview() {
     fetcherHealth(),
     listOpenReports(),
     listAdminShows(),
-    trackIdLibrary(),
+    adminTrackIdLibrary(),
     listTrackIdRuns(),
     db
       .select({

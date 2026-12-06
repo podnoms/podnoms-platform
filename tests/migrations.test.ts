@@ -253,6 +253,7 @@ describe('migrations', () => {
       'episode_like',
       'episode_tag',
       'episode_track',
+      'fingerprint_library',
       'ignored_show',
       'listening_history',
       'live_broadcast',

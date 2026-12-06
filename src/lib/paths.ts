@@ -73,6 +73,8 @@ export const reservedUserSlugs = new Set([
   'everyone',
   'explore',
   'feed',
+  'fingerprint',
+  'fingerprints',
   'following',
   'fonts',
   'help',

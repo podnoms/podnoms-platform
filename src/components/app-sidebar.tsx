@@ -111,6 +111,16 @@ export function AppSidebar() {
                 </SidebarMenuButton>
                 {(messages?.unread ?? 0) > 0 && <SidebarMenuBadge>{messages!.unread}</SidebarMenuBadge>}
               </SidebarMenuItem>
+              {siteLinks.trackId && (
+                <SidebarMenuItem>
+                  <SidebarMenuButton asChild isActive={pathname === '/fingerprints'}>
+                    <Link to="/fingerprints">
+                      <Icons.fingerprints />
+                      Fingerprints
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              )}
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>

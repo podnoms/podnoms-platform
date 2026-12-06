@@ -1,19 +1,31 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { useRouter } from '@tanstack/react-router'
+import { Link, useRouter } from '@tanstack/react-router'
 import { TrackIdRunsCard } from '~/components/admin-track-id-runs'
 import { Icons } from '~/components/icons'
 import { Alert, AlertDescription, AlertTitle } from '~/components/ui/alert'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '~/components/ui/alert-dialog'
 import { Badge } from '~/components/ui/badge'
 import { Button } from '~/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/card'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '~/components/ui/collapsible'
 import { Field, FieldError, FieldGroup, FieldLabel } from '~/components/ui/field'
 import { Input } from '~/components/ui/input'
 import { Label } from '~/components/ui/label'
 import { Progress } from '~/components/ui/progress'
 import { RadioGroup, RadioGroupItem } from '~/components/ui/radio-group'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/components/ui/table'
-import { fetchAdminTrackIdLibrary, saveAdminTuneIdEngine } from '~/functions/admin'
-import { formatRelative } from '~/lib/format'
+import { fetchAdminTrackIdLibrary, removeAdminFingerprintLibrary, saveAdminTuneIdEngine } from '~/functions/admin'
+import { formatRelative, pluralise } from '~/lib/format'
 import {
   printsImage,
   printsLibraryNameMaxLength,
@@ -23,9 +35,10 @@ import {
 } from '~/lib/track-id'
 import { isAbort, uploadFileInParts } from '~/lib/upload'
 import type { TrackIdRunRow } from '~/server/track-id-runs.server'
-import type { PrintsLibrary } from '~/server/track-id.server'
+import type { AdminTrackIdLibrary } from '~/server/fingerprints.server'
 
-type Library = { tracks: number; libraries: PrintsLibrary[] }
+type Library = AdminTrackIdLibrary
+type LibraryEntry = Library['libraries'][number]
 
 type TrackId = {
   enabled: boolean
@@ -125,9 +138,9 @@ function EngineCard({ engine }: { engine: TuneIdEngine }) {
 function LibraryCard({ initial }: { initial: Library | null }) {
   const [library, setLibrary] = useState(initial)
   useEffect(() => setLibrary(initial), [initial])
-  const loading = library?.libraries.some((entry) => entry.state === 'loading') ?? false
+  const loading = library?.libraries.some((entry) => entry.state === 'loading' || entry.state === 'removing') ?? false
 
-  // While an upload is being added to the index, follow it.
+  // While an upload is being added to the index, or one taken out, follow it.
   useEffect(() => {
     if (!loading) return
     const timer = setInterval(() => {
@@ -143,7 +156,7 @@ function LibraryCard({ initial }: { initial: Library | null }) {
       <CardHeader>
         <CardTitle>Library</CardTitle>
         <CardDescription>
-          {library ? `${library.tracks.toLocaleString()} tracks from uploaded prints.` : 'Unknown while the track identifier can’t be reached.'}
+          {library ? `${library.tracks.toLocaleString()} tracks.` : 'Unknown while the track identifier can’t be reached.'}
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-6">
@@ -152,19 +165,42 @@ function LibraryCard({ initial }: { initial: Library | null }) {
             <TableHeader>
               <TableRow>
                 <TableHead>Name</TableHead>
-                <TableHead>Uploaded</TableHead>
+                <TableHead>Added</TableHead>
                 <TableHead className="text-right">Tracks</TableHead>
                 <TableHead>Status</TableHead>
+                <TableHead />
               </TableRow>
             </TableHeader>
             <TableBody>
               {library.libraries.map((entry) => (
                 <TableRow key={entry.id}>
-                  <TableCell className="max-w-xs truncate">{entry.name}</TableCell>
+                  <TableCell className="max-w-xs truncate">
+                    {entry.owner ? (
+                      <Link
+                        to="/admin/users/$userId"
+                        params={{ userId: entry.owner.userId }}
+                        className="font-medium hover:underline"
+                      >
+                        {entry.owner.name || `@${entry.owner.slug}`}
+                      </Link>
+                    ) : (
+                      entry.name
+                    )}
+                  </TableCell>
                   <TableCell className="text-muted-foreground">{formatRelative(new Date(entry.addedAt))}</TableCell>
                   <TableCell className="text-right tabular-nums">{entry.tracks.toLocaleString()}</TableCell>
                   <TableCell>
                     <LibraryState entry={entry} />
+                  </TableCell>
+                  <TableCell className="text-right">
+                    {entry.state !== 'removing' && (
+                      <RemoveLibraryButton
+                        entry={entry}
+                        onRemove={() =>
+                          removeAdminFingerprintLibrary({ data: { libraryId: entry.id } }).then((next) => next && setLibrary(next))
+                        }
+                      />
+                    )}
                   </TableCell>
                 </TableRow>
               ))}
@@ -177,8 +213,46 @@ function LibraryCard({ initial }: { initial: Library | null }) {
   )
 }
 
-function LibraryState({ entry }: { entry: PrintsLibrary }) {
+function RemoveLibraryButton({ entry, onRemove }: { entry: LibraryEntry; onRemove: () => Promise<unknown> }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string>()
+  const who = entry.owner ? entry.owner.name || `@${entry.owner.slug}` : entry.name
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger asChild>
+        <Button variant="ghost" size="sm" disabled={busy} title={error}>
+          {error ? 'Couldn’t remove' : 'Remove'}
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Remove {who}’s tracks?</AlertDialogTitle>
+          <AlertDialogDescription>
+            {pluralise(entry.tracks, 'track')} will no longer be recognised, except those another library also has.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction
+            onClick={() => {
+              setBusy(true)
+              setError(undefined)
+              onRemove()
+                .catch((thrown: unknown) => setError(thrown instanceof Error ? thrown.message : 'Couldn’t remove it'))
+                .finally(() => setBusy(false))
+            }}
+          >
+            Remove
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  )
+}
+
+function LibraryState({ entry }: { entry: LibraryEntry }) {
   if (entry.state === 'ready') return <Badge variant="secondary">Ready</Badge>
+  if (entry.state === 'removing') return <span className="text-sm text-muted-foreground">Removing</span>
   if (entry.state === 'failed') {
     return (
       <Badge variant="destructive" title={entry.error ?? undefined}>
@@ -292,41 +366,54 @@ function HowToCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Making a prints file</CardTitle>
+        <CardTitle>Adding music</CardTitle>
         <CardDescription>
-          A prints file holds a music folder's fingerprints and each track's artist, title and label: no audio and no
-          file names. Anyone with the folder can make one and send it to you.
+          Anyone signed in can add their music at{' '}
+          <Link to="/fingerprints" className="underline underline-offset-2">
+            /fingerprints
+          </Link>
+          , in their browser. Only fingerprints and each track's artist, title and label are sent.
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <ol className="flex max-w-prose list-decimal flex-col gap-5 pl-5 text-sm">
-          <li className="flex flex-col gap-2">
-            <span>Install Docker, then get the fingerprinter (run this again to update it):</span>
-            <CodeBlock code={`docker pull ${printsImage}`} />
-          </li>
-          <li className="flex flex-col gap-2">
-            <span>
-              From the folder the prints file should go in, run it on the music folder. On Linux or macOS, replacing{' '}
-              <code>/path/to/music</code>:
-            </span>
-            <CodeBlock code={unixCommand} />
-            <span>On Windows, in PowerShell, replacing <code>D:\Music</code>:</span>
-            <CodeBlock code={windowsCommand} />
-            <span className="text-muted-foreground">
-              It writes <code>podnoms-prints.tar.gz</code>, at around 140 KB a track, and keeps each track's prints in
-              a <code>.podnoms-prints</code> folder beside it, so running it again after adding music only
-              fingerprints the new tracks. A track takes a few seconds, several at once; <code>--processes 4</code>{' '}
-              after <code>prints</code> sets how many.
-            </span>
-          </li>
-          <li className="flex flex-col gap-2">
-            <span>Upload it above with a name to tell it apart from other uploads.</span>
-            <span className="text-muted-foreground">
-              Tracks are named from their tags, or from an “Artist - Title” file name. A track uploaded again is
-              stored once, with the newest upload's tags.
-            </span>
-          </li>
-        </ol>
+        <Collapsible>
+          <CollapsibleTrigger asChild>
+            <Button variant="ghost" size="sm" className="-ml-2 text-muted-foreground">
+              Making a prints file with Docker
+              <Icons.chevronDown />
+            </Button>
+          </CollapsibleTrigger>
+          <CollapsibleContent className="pt-3">
+            <ol className="flex max-w-prose list-decimal flex-col gap-5 pl-5 text-sm">
+              <li className="flex flex-col gap-2">
+                <span>Install Docker, then get the fingerprinter (run this again to update it):</span>
+                <CodeBlock code={`docker pull ${printsImage}`} />
+              </li>
+              <li className="flex flex-col gap-2">
+                <span>
+                  From the folder the prints file should go in, run it on the music folder. On Linux or macOS, replacing{' '}
+                  <code>/path/to/music</code>:
+                </span>
+                <CodeBlock code={unixCommand} />
+                <span>On Windows, in PowerShell, replacing <code>D:\Music</code>:</span>
+                <CodeBlock code={windowsCommand} />
+                <span className="text-muted-foreground">
+                  It writes <code>podnoms-prints.tar.gz</code>, at around 140 KB a track, and keeps each track's prints in
+                  a <code>.podnoms-prints</code> folder beside it, so running it again after adding music only
+                  fingerprints the new tracks. A track takes a few seconds, several at once; <code>--processes 4</code>{' '}
+                  after <code>prints</code> sets how many.
+                </span>
+              </li>
+              <li className="flex flex-col gap-2">
+                <span>Upload it above with a name to tell it apart from other uploads.</span>
+                <span className="text-muted-foreground">
+                  Tracks are named from their tags, or from an “Artist - Title” file name. A track uploaded again is
+                  stored once, with the newest upload's tags.
+                </span>
+              </li>
+            </ol>
+          </CollapsibleContent>
+        </Collapsible>
       </CardContent>
     </Card>
   )

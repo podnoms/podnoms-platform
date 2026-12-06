@@ -6,9 +6,11 @@
 //   with the engine the admin chose (`tuneIdEngine`): Panako, matching the
 //   site's own fingerprinted library, which copes with DJs' tempo changes; or
 //   Shazam (through ShazamIO, unofficial and rate limited).
-// - The library is fingerprints, never audio: DJs make a prints file of their
-//   music folder with the service's `prints` command, and admins upload it on
-//   the admin page's Tune ID tab, which stages it here for the service to load.
+// - The library is fingerprints, never audio. Signed-in users fingerprint
+//   their music on /fingerprints, in the browser with the service's own code
+//   (see fingerprints.server.ts); admins can also upload a prints file made
+//   with the service's `prints` command on the admin page's Tune ID tab, which
+//   stages it here for the service to load.
 // - identifyEpisodeTracks makes a whole tracklist with Panako, which admins run
 //   on an episode as a job (see track-id-runs.server.ts).
 import '@tanstack/react-start/server-only'
@@ -78,10 +80,10 @@ async function episodeFile(episodeId: string, ownerId?: string) {
 
 // The service's answer to a request. A refusal carries its `error`, which for
 // a bad prints file is said for the admin.
-async function callService(endpoint: string, body: object | null, timeout: number) {
+export async function callService(endpoint: string, body: object | null, timeout: number, method?: 'DELETE') {
   if (!config.url) throw new TrackIdError('Track identification isn’t set up')
   const response = await fetch(`${config.url}${endpoint}`, {
-    method: body ? 'POST' : 'GET',
+    method: method ?? (body ? 'POST' : 'GET'),
     headers: { Authorization: `Bearer ${config.secret}`, 'Content-Type': 'application/json' },
     body: body ? JSON.stringify(body) : undefined,
     signal: AbortSignal.timeout(timeout),
@@ -237,7 +239,7 @@ const librarySchema = z.object({
       name: z.string(),
       added_at: z.number(),
       tracks: z.number(),
-      state: z.enum(['loading', 'ready', 'failed']),
+      state: z.enum(['loading', 'ready', 'failed', 'removing']),
       stored: z.number(),
       error: z.string().nullable(),
     }),
@@ -249,7 +251,8 @@ export type PrintsLibrary = {
   name: string
   addedAt: string
   tracks: number
-  state: 'loading' | 'ready' | 'failed'
+  // `removing` while an admin's removal takes its tracks out of the index.
+  state: 'loading' | 'ready' | 'failed' | 'removing'
   // How many of its tracks have been added to the index so far.
   stored: number
   error: string | null

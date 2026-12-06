@@ -71,6 +71,8 @@ const settingSchemas = {
   patreonUrl: z.string().nullable(),
   // Which engine the owner's Tune ID button asks (see track-id.server.ts).
   tuneIdEngine: z.enum(tuneIdEngines),
+  // How many tracks one user may fingerprint into Tune ID's library a day.
+  fingerprintTracksPerDay: z.number().int(),
 }
 
 export type SiteSettings = { [K in keyof typeof settingSchemas]: z.infer<(typeof settingSchemas)[K]> }
@@ -111,6 +113,7 @@ export const defaultSiteSettings: SiteSettings = {
   patreonCampaignId: null,
   patreonUrl: null,
   tuneIdEngine: 'panako',
+  fingerprintTracksPerDay: 10_000,
 }
 
 const isSettingName = (key: string): key is SettingName => Object.hasOwn(settingSchemas, key)

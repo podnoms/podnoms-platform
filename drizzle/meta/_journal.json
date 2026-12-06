@@ -386,6 +386,13 @@
       "when": 1796509692097,
       "tag": "0054_broken_mentor",
       "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1796533365819,
+      "tag": "0055_safe_skin",
+      "breakpoints": true
     }
   ]
 }

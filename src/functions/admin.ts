@@ -4,6 +4,7 @@ import { getRequest } from '@tanstack/react-start/server'
 import { z } from 'zod'
 import { imageModerationSchema } from '~/lib/image-moderation'
 import { resolveReportSchema } from '~/lib/report-schema'
+import { fingerprintLibrarySchema } from '~/lib/fingerprints'
 import { tuneIdEngineSchema } from '~/lib/track-id'
 import {
   complimentaryAccessSchema,
@@ -33,7 +34,7 @@ import { getSession } from '~/server/auth.server'
 import { resolveReport } from '~/server/reports.server'
 import { setComplimentaryAccess } from '~/server/subscriptions.server'
 import { applyTrackIdRun, latestTrackIdRun, listTrackIdRuns, startTrackIdRun } from '~/server/track-id-runs.server'
-import { trackIdLibrary } from '~/server/track-id.server'
+import { adminTrackIdLibrary, removeFingerprintLibrary } from '~/server/fingerprints.server'
 import { isAdmin } from '~/server/users.server'
 
 async function requireAdmin() {
@@ -148,8 +149,17 @@ export const saveAdminTuneIdEngine = createServerFn({ method: 'POST' })
 // Tune ID's library on its own, to follow an upload being added to the index.
 export const fetchAdminTrackIdLibrary = createServerFn({ method: 'GET' }).handler(async () => {
   await requireAdmin()
-  return trackIdLibrary()
+  return adminTrackIdLibrary()
 })
+
+// Takes a library out of Tune ID's (see removeFingerprintLibrary).
+export const removeAdminFingerprintLibrary = createServerFn({ method: 'POST' })
+  .validator(fingerprintLibrarySchema)
+  .handler(async ({ data }) => {
+    await requireAdmin()
+    await removeFingerprintLibrary(data.libraryId)
+    return adminTrackIdLibrary()
+  })
 
 const episodeIdSchema = z.object({ episodeId: z.string().min(1) })
 
