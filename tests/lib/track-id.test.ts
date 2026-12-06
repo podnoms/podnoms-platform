@@ -30,7 +30,7 @@ describe('bridgeTransitions', () => {
       span(100 + Math.floor(gap / 2), 600),
     ])
     const [before, after] = bridgeTransitions([span(0, 100), span(100 + gap + 1, 600)])
-    expect(after!.startSeconds - before!.endSeconds!).toBe(minUnknownSeconds)
+    expect(after!.startSeconds! - before!.endSeconds!).toBe(minUnknownSeconds)
   })
 
   it('leaves overlaps, open ends and the tracks it was given alone', () => {
