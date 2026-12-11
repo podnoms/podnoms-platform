@@ -6,7 +6,8 @@
 // over on the admin page's Tune ID tab and can make it the episode's
 // tracklist, replacing what's there. A run that finds tracks becomes the
 // tracklist by itself when that replaces nothing anyone wrote (see
-// tracklistIsFree).
+// tracklistIsFree). When whoever started the run has paid access (admins
+// do), what Panako left unknown is then asked of Shazam (fillGapsWithShazam).
 import '@tanstack/react-start/server-only'
 import { and, desc, eq, inArray, isNotNull } from 'drizzle-orm'
 import { bridgeTransitions } from '~/lib/track-id'
@@ -15,7 +16,8 @@ import { db } from '~/server/db/client.server'
 import { episodes, shows, trackIdRuns, users, type IdentifiedTrackRow } from '~/server/db/schema'
 import { logger, reportError } from '~/server/logger.server'
 import { showRefColumns } from '~/server/shows.server'
-import { identifyEpisodeTracks, TrackIdError } from '~/server/track-id.server'
+import { hasPaidAccess } from '~/server/subscriptions.server'
+import { fillGapsWithShazam, identifyEpisodeTracks, TrackIdError } from '~/server/track-id.server'
 import { listTracklist, replaceTracklist } from '~/server/tracklist.server'
 
 // A run still queued or running after this was interrupted (a restart, or a
@@ -82,13 +84,23 @@ export async function runTrackIdJob(runId: string) {
   if (!run) return { skipped: true }
   try {
     progress.set(runId, 0)
-    const tracks = await identifyEpisodeTracks(run.episodeId, (fraction) => progress.set(runId, fraction))
+    // Panako's matching is most of the progress shown, Shazam's lookups the rest.
+    const withShazam = run.requestedBy !== null && (await hasPaidAccess(run.requestedBy))
+    const panakoShare = withShazam ? 0.8 : 1
+    const matched = await identifyEpisodeTracks(run.episodeId, (fraction) =>
+      progress.set(runId, fraction * panakoShare),
+    )
+    const tracks = withShazam
+      ? await fillGapsWithShazam(run.episodeId, matched, (fraction) =>
+          progress.set(runId, panakoShare + fraction * (1 - panakoShare)),
+        )
+      : matched
     await db
       .update(trackIdRuns)
       .set({ status: 'done', tracks, finishedAt: new Date() })
       .where(eq(trackIdRuns.id, runId))
     const applied = tracks.length > 0 && (await tracklistIsFree(run.episodeId)) && (await applyTrackIdRun(runId))
-    logger.info({ runId, episodeId: run.episodeId, tracks: tracks.length, applied }, 'Identified a mix’s tracks')
+    logger.info({ runId, episodeId: run.episodeId, tracks: tracks.length, fromShazam: tracks.length - matched.length, applied }, 'Identified a mix’s tracks')
     return { tracks: tracks.length, applied }
   } catch (error) {
     const message = error instanceof TrackIdError ? error.message : 'Something went wrong identifying the tracks'

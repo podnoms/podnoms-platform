@@ -1071,6 +1071,9 @@ export type IdentifiedTrackRow = {
   endSeconds: number | null
   score: number
   tempo: number
+  // Found by asking Shazam about a stretch Panako didn't know, so it has no
+  // score or tempo, and its times are the stretch's.
+  source?: 'shazam'
 }
 
 export const trackIdRuns = pgTable(

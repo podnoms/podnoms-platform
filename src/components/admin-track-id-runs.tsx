@@ -171,10 +171,14 @@ function RunTracks({ run, onApplied }: { run: TrackIdRunRow; onApplied: () => vo
             <span className="truncate">
               {track.artist ? `${track.artist} – ${track.title}` : track.title}
             </span>
-            <span className="text-xs text-muted-foreground tabular-nums" title="Match score and tempo in the mix">
-              {track.score} · {track.tempo > 0 ? '+' : ''}
-              {track.tempo}%
-            </span>
+            {track.source === 'shazam' ? (
+              <span className="text-xs text-muted-foreground">Shazam</span>
+            ) : (
+              <span className="text-xs text-muted-foreground tabular-nums" title="Match score and tempo in the mix">
+                {track.score} · {track.tempo > 0 ? '+' : ''}
+                {track.tempo}%
+              </span>
+            )}
           </li>
         ))}
       </ol>

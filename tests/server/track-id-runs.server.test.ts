@@ -2,8 +2,10 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { trackIdRuns } from '~/server/db/schema'
+import { trackIdRuns, users } from '~/server/db/schema'
 import { episodeAudioPath } from '~/server/storage.server'
+import { setPaidFeaturesEnforced } from '~/server/subscriptions.server'
+import { shazamPacing } from '~/server/track-id.server'
 import {
   applyTrackIdRun,
   latestTrackIdRun,
@@ -16,20 +18,43 @@ import { listTracklist, replaceTracklist } from '~/server/tracklist.server'
 import { resetDb } from '../db'
 import { createEpisode, createShow, createUser, db } from '../helpers'
 
-beforeEach(() => resetDb(db))
-afterEach(() => vi.unstubAllGlobals())
+const pacing = { ...shazamPacing }
+beforeEach(async () => {
+  await resetDb(db)
+  Object.assign(shazamPacing, { pauseMs: 0, busyWaitMs: 0 })
+})
+afterEach(() => {
+  vi.unstubAllGlobals()
+  Object.assign(shazamPacing, pacing)
+})
 
 const found = [
   { artist: 'Omega III', title: 'Ox', startSeconds: 12.4, endSeconds: 300.2, score: 120, tempo: 2 },
   { artist: null, title: 'Untitled', startSeconds: 300, endSeconds: 610, score: 64, tempo: -1 },
 ]
 
-// Stands in for podnoms-fingerprint's /identify.
-function stubIdentify(respond: () => Response | Promise<Response>) {
-  const fetch = vi.fn(async (_url: string, _init?: RequestInit) => respond())
+// Stands in for podnoms-fingerprint's /identify, and its /tune, which hears
+// nothing unless `tune` says otherwise.
+function stubIdentify(
+  respond: () => Response | Promise<Response>,
+  tune: (startSeconds: number) => Response | Promise<Response> = () => Response.json({ match: null }),
+) {
+  const fetch = vi.fn(async (url: string, init?: RequestInit) =>
+    url.endsWith('/tune') ? tune((JSON.parse(String(init!.body)) as { startSeconds: number }).startSeconds) : respond(),
+  )
   vi.stubGlobal('fetch', fetch)
   return fetch
 }
+
+const identifyCalls = (fetch: ReturnType<typeof stubIdentify>) =>
+  fetch.mock.calls.filter(([url]) => url.endsWith('/identify'))
+const tuneCalls = (fetch: ReturnType<typeof stubIdentify>) =>
+  fetch.mock.calls
+    .filter(([url]) => url.endsWith('/tune'))
+    .map(([, init]) => JSON.parse(String(init!.body)) as { startSeconds: number; engine: string })
+
+const heard = (artist: string, title: string) =>
+  Response.json({ match: { artist, title, label: null, coverArt: null, url: null } })
 
 async function setUp(status: 'ready' | 'pending' = 'ready') {
   const admin = await createUser({ isAdmin: true })
@@ -63,7 +88,7 @@ describe('identifying a mix', () => {
     expect(latest).toMatchObject({ status: 'done', found: 2 })
     // For the episode page, which admins hear them on as it plays.
     expect(latest.tracks).toMatchObject([{ title: 'Ox', startSeconds: 12 }, { title: 'Untitled', startSeconds: 300 }])
-    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(identifyCalls(fetch)).toHaveLength(1)
 
     const [row] = await listTrackIdRuns()
     expect(row).toMatchObject({ episodeTitle: episode.title, status: 'done' })
@@ -135,10 +160,12 @@ describe('identifying a mix', () => {
 
     send({ at: 0 })
     await vi.waitFor(async () => expect(await latestTrackIdRun(episode.id)).toMatchObject({ status: 'running', progress: 0 }))
+    // A quarter of the way through; Panako's matching is 80% of the run, as
+    // the admin who started it has Shazam asked about the gaps after.
     send({ at: 900 })
-    await vi.waitFor(async () => expect((await latestTrackIdRun(episode.id))?.progress).toBe(0.25))
+    await vi.waitFor(async () => expect((await latestTrackIdRun(episode.id))?.progress).toBe(0.2))
     const [row] = await listTrackIdRuns()
-    expect(row?.progress).toBe(0.25)
+    expect(row?.progress).toBe(0.2)
 
     send({ tracks: found, seconds: 40 })
     finish()
@@ -231,5 +258,92 @@ describe('identifying a mix', () => {
       .returning()
     expect(await applyTrackIdRun(running!.id)).toBe(false)
     expect(await applyTrackIdRun(empty!.id)).toBe(false)
+  })
+})
+
+describe('asking Shazam about what Panako left unknown', () => {
+  // Panako found two tracks with ten minutes between them: after bridging,
+  // 375–825 is unknown. The hour-long episode's last 39 minutes are too.
+  const gappy = [
+    { artist: 'Omega III', title: 'Ox', startSeconds: 0, endSeconds: 300, score: 120, tempo: 0 },
+    { artist: 'Lone', title: 'Echo', startSeconds: 900, endSeconds: 1200, score: 90, tempo: 1 },
+  ]
+
+  it('fills the gaps with what Shazam hears, marked as Shazam’s', async () => {
+    const { admin, episode } = await setUp()
+    const fetch = stubIdentify(
+      () => Response.json({ tracks: gappy }),
+      (at) => (at < 900 ? heard('Mystery Act', 'Found It') : Response.json({ match: null })),
+    )
+    await startTrackIdRun(admin.id, episode.id)
+    const latest = await settled(episode.id)
+
+    const asked = tuneCalls(fetch)
+    expect(asked.every((call) => call.engine === 'shazam')).toBe(true)
+    // The gap between the tracks in two parts, each at its middle, then the
+    // rest of the episode in parts.
+    expect(asked.slice(0, 2).map((call) => call.startSeconds)).toEqual([472, 697])
+    expect(asked.length).toBeGreaterThan(5)
+
+    // Both parts heard it, so it's one track, kept as the stretch it filled
+    // (and shown with its transitions bridged).
+    const [row] = await db.select().from(trackIdRuns)
+    expect(row!.tracks![1]).toMatchObject({
+      artist: 'Mystery Act',
+      title: 'Found It',
+      startSeconds: 375,
+      endSeconds: 825,
+      source: 'shazam',
+    })
+    expect(latest).toMatchObject({ status: 'done', found: 3 })
+    expect((await listTracklist(episode.id)).map((track) => track.title)).toEqual(['Ox', 'Found It', 'Echo'])
+  })
+
+  it('makes a track longer when Shazam hears it still playing', async () => {
+    const { admin, episode } = await setUp()
+    stubIdentify(
+      () => Response.json({ tracks: gappy }),
+      (at) => (at > 1200 && at < 1700 ? heard('Lone', 'Echo (Original Mix)') : Response.json({ match: null })),
+    )
+    await startTrackIdRun(admin.id, episode.id)
+    expect(await settled(episode.id)).toMatchObject({ status: 'done', found: 2 })
+    const [row] = await listTrackIdRuns()
+    expect(row!.tracks![1]!.endSeconds).toBeGreaterThan(1200 + 75)
+  })
+
+  it('waits while Shazam refuses, then asks again', async () => {
+    const { admin, episode } = await setUp()
+    let refusals = 2
+    const fetch = stubIdentify(
+      () => Response.json({ tracks: [gappy[0]] }),
+      () => (refusals-- > 0 ? Response.json({ error: 'busy' }, { status: 503 }) : heard('Someone', 'Something')),
+    )
+    await startTrackIdRun(admin.id, episode.id)
+    expect(await settled(episode.id)).toMatchObject({ status: 'done' })
+    const asked = tuneCalls(fetch)
+    expect(asked[0]!.startSeconds).toBe(asked[2]!.startSeconds)
+    const [row] = await listTrackIdRuns()
+    expect(row!.tracks![1]).toMatchObject({ title: 'Something', source: 'shazam' })
+  })
+
+  it('keeps what Panako found when Shazam fails', async () => {
+    const { admin, episode } = await setUp()
+    stubIdentify(
+      () => Response.json({ tracks: gappy }),
+      () => Response.json({ error: 'Shazam failed: nope' }, { status: 502 }),
+    )
+    await startTrackIdRun(admin.id, episode.id)
+    expect(await settled(episode.id)).toMatchObject({ status: 'done', found: 2 })
+  })
+
+  it('isn’t asked for runs started without paid access', async () => {
+    const { episode } = await setUp()
+    const listener = await createUser()
+    await setPaidFeaturesEnforced(true)
+    await db.update(users).set({ paidGraceUntil: null })
+    const fetch = stubIdentify(() => Response.json({ tracks: gappy }))
+    await startTrackIdRun(listener.id, episode.id)
+    expect(await settled(episode.id)).toMatchObject({ status: 'done', found: 2 })
+    expect(tuneCalls(fetch)).toHaveLength(0)
   })
 })

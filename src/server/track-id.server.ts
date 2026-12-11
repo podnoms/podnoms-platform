@@ -12,17 +12,27 @@
 //   with the service's `prints` command on the admin page's Tune ID tab, which
 //   stages it here for the service to load.
 // - identifyEpisodeTracks makes a whole tracklist with Panako, which admins run
-//   on an episode as a job (see track-id-runs.server.ts).
+//   on an episode as a job (see track-id-runs.server.ts); when whoever started
+//   it has paid access, fillGapsWithShazam then asks Shazam about what Panako
+//   left unknown.
 import '@tanstack/react-start/server-only'
 import { randomUUID } from 'node:crypto'
 import { access, rm, stat } from 'node:fs/promises'
 import { and, eq } from 'drizzle-orm'
 import { z } from 'zod'
 import { env } from '~/env'
-import { maxPrintsBytes, printsLibraryNameMaxLength } from '~/lib/track-id'
+import {
+  maxPrintsBytes,
+  printsLibraryNameMaxLength,
+  shazamProbes,
+  unknownStretches,
+  withShazamTracks,
+  type Stretch,
+} from '~/lib/track-id'
 import { trackFieldMaxLength } from '~/lib/tracklist'
 import { db } from '~/server/db/client.server'
 import { episodes, shows, type IdentifiedTrackRow } from '~/server/db/schema'
+import { logger } from '~/server/logger.server'
 import { getSiteSettings } from '~/server/site-settings.server'
 import {
   ensureTrackIdDir,
@@ -230,6 +240,72 @@ export async function tuneEpisodeAt(
     throw error
   }
 }
+
+// Asking Shazam about a run's unknown stretches. It refuses lookups for
+// minutes after a handful, so they're spaced out, and a refusal is waited
+// out, until `budgetMs` has gone (which keeps a run well inside staleRunMs);
+// stretches not asked about by then stay unknown. Changed by tests.
+export const shazamPacing = { pauseMs: 5_000, busyWaitMs: 3 * 60_000, budgetMs: 15 * 60_000 }
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
+// What Shazam hears around this point of the file, or null; 'busy' while it's
+// refusing us.
+async function shazamAt(path: string, seconds: number): Promise<TuneMatch | null | 'busy'> {
+  try {
+    const { match } = tuneSchema.parse(
+      await callService('/tune', { path, startSeconds: Math.max(0, Math.floor(seconds)), engine: 'shazam' }, tuneTimeoutMs),
+    )
+    return match
+  } catch (error) {
+    if (error instanceof TrackIdError && error.status === 503) return 'busy'
+    throw error
+  }
+}
+
+// The run's found tracks with what Shazam hears in the stretches they leave
+// unknown (see unknownStretches), marked as Shazam's. `onProgress` is told
+// how many of the lookups are done (0 to 1). Shazam failing leaves the
+// stretches unknown rather than failing the run.
+export async function fillGapsWithShazam(
+  episodeId: string,
+  tracks: IdentifiedTrack[],
+  onProgress?: (fraction: number) => void,
+): Promise<IdentifiedTrack[]> {
+  const { episode, path } = await episodeFile(episodeId)
+  const probes = shazamProbes(unknownStretches(tracks, episode.durationSeconds))
+  if (probes.length === 0) return tracks
+  const deadline = Date.now() + shazamPacing.budgetMs
+  const heard: (Stretch & { artist: string | null; title: string })[] = []
+  let asked = 0
+  try {
+    for (const [index, probe] of probes.entries()) {
+      let match: TuneMatch | null | 'busy' = 'busy'
+      while (match === 'busy') {
+        if (Date.now() >= deadline) {
+          logger.warn({ episodeId, asked, of: probes.length }, 'Ran out of time asking Shazam about a mix')
+          return withShazam(tracks, heard)
+        }
+        if (asked > 0) await sleep(shazamPacing.pauseMs)
+        match = await shazamAt(path, probe.atSeconds)
+        if (match === 'busy') await sleep(Math.min(shazamPacing.busyWaitMs, Math.max(0, deadline - Date.now())))
+        asked++
+      }
+      const title = match?.title?.trim().slice(0, trackFieldMaxLength)
+      if (title) {
+        const artist = match!.artist?.trim().slice(0, trackFieldMaxLength) || null
+        heard.push({ startSeconds: probe.startSeconds, endSeconds: probe.endSeconds, artist, title })
+      }
+      onProgress?.((index + 1) / probes.length)
+    }
+  } catch (error) {
+    logger.warn({ episodeId, err: error }, 'Asking Shazam about a mix failed')
+  }
+  return withShazam(tracks, heard)
+}
+
+const withShazam = (tracks: IdentifiedTrack[], heard: (Stretch & { artist: string | null; title: string })[]) =>
+  withShazamTracks(tracks, heard, (found) => ({ ...found, score: 0, tempo: 0, source: 'shazam' as const }))
 
 const librarySchema = z.object({
   tracks: z.number(),
