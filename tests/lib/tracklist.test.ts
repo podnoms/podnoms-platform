@@ -90,6 +90,16 @@ describe('tracklistRows', () => {
     ])
   })
 
+  it('starts at 0:00, with a gap before a first track that starts later', () => {
+    const rows = tracklistRows([track(481, 811), track(811, 1215)])
+    expect(rows.map((row) => (row.kind === 'gap' ? ['gap', row.startSeconds, row.endSeconds, row.before] : row.number))).toEqual([
+      ['gap', 0, 481, 0],
+      1,
+      2,
+    ])
+    expect(tracklistRows([track(0, 300)]).map((row) => row.kind)).toEqual(['track'])
+  })
+
   it('leaves tracks without end times as they are', () => {
     const rows = tracklistRows([track(0, null), track(300, null), track(null, null)])
     expect(rows.map((row) => row.kind)).toEqual(['track', 'track', 'track'])

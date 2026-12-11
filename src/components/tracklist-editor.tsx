@@ -108,7 +108,8 @@ export function useTracklistDraft(tracks: SavedTrack[]) {
   }
 
   // Closes the Unknown gap before rows[before]: the track before it ends, and
-  // this one starts, at `at`.
+  // this one starts, at `at`. The gap before the first track is closed by it
+  // starting at 0:00.
   function removeGap(before: number, at: number) {
     const time = formatClock(at)
     setRows((current) =>
@@ -319,7 +320,9 @@ export function TracklistEditor({
                         endSeconds={entry.endSeconds}
                         disabled={rows.length >= maxTracks}
                         onAdd={() => insert(entry.before, entry.startSeconds)}
-                        onRemove={() => removeGap(entry.before, gapMiddle(entry.startSeconds, entry.endSeconds))}
+                        onRemove={() =>
+                          removeGap(entry.before, entry.before === 0 ? 0 : gapMiddle(entry.startSeconds, entry.endSeconds))
+                        }
                       />
                     )
                   }

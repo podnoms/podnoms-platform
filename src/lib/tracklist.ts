@@ -104,12 +104,15 @@ export type TracklistRow<T> =
   | { kind: 'gap'; startSeconds: number; endSeconds: number; before: number }
 
 // A tracklist as listeners see it: its tracks, numbered, with a gap wherever
-// one track ends before the next starts, where nothing's known.
+// one track ends before the next starts, or before the first, where nothing's
+// known, so it always starts at 0:00.
 export function tracklistRows<T extends Pick<Track, 'startSeconds' | 'endSeconds'>>(tracks: T[]): TracklistRow<T>[] {
   const rows: TracklistRow<T>[] = []
   for (const [index, track] of tracks.entries()) {
     const before = tracks[index - 1]
-    if (before?.endSeconds != null && track.startSeconds != null && track.startSeconds > before.endSeconds) {
+    if (index === 0 && track.startSeconds != null && track.startSeconds > 0) {
+      rows.push({ kind: 'gap', startSeconds: 0, endSeconds: track.startSeconds, before: 0 })
+    } else if (before?.endSeconds != null && track.startSeconds != null && track.startSeconds > before.endSeconds) {
       rows.push({ kind: 'gap', startSeconds: before.endSeconds, endSeconds: track.startSeconds, before: index })
     }
     rows.push({ kind: 'track', track, number: index + 1, index })
