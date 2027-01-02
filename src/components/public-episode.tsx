@@ -28,8 +28,8 @@ export type EpisodePageData = Awaited<ReturnType<typeof fetchEpisodePage>>
 
 // An episode as listeners see it: artwork, player and show notes. On the
 // episode page it sits in the site's shell; `standalone`, it's the whole share
-// page (see /s/$shortSlug): it names its show itself, and is just the player,
-// without the show notes, comments, the owner's controls or the share and
+// page (see /s/$shortSlug): it names its show itself, and is just the player
+// and a quiet tracklist, without the show notes, comments, the owner's controls or the share and
 // embed buttons. On a show's own domain, which has no accounts, it leaves out
 // what needs one (likes, comments and the owner's controls) and the author.
 export function PublicEpisode({ page, standalone = false }: { page: EpisodePageData; standalone?: boolean }) {
@@ -103,15 +103,17 @@ export function PublicEpisode({ page, standalone = false }: { page: EpisodePageD
       <div className="rich-text max-w-prose" dangerouslySetInnerHTML={{ __html: episode.description }} />
     </section>
   )
-  const tracklist = !standalone && page.tracks.length > 0 && (
+  const tracklist = page.tracks.length > 0 && (
     <Tracklist
       tracks={page.tracks}
       position={position}
       playing={isPlaying}
       onSeek={seek}
+      quiet={standalone}
       action={
         // The owner edits it on the manage page, opened at the editor.
         isOwner &&
+        !standalone &&
         !onDomain && (
           <Button variant="ghost" size="sm" asChild>
             <Link to="/$user/$show/$episode/manage" params={episodeParams(show, episode.slug)} hash="tracklist-heading">
@@ -319,7 +321,13 @@ export function PublicEpisode({ page, standalone = false }: { page: EpisodePageD
       </section>
 
       {(notes || tracklist || discussion || more) && (
-        <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_20rem] 2xl:grid-cols-[minmax(0,1fr)_24rem]">
+        <div
+          className={cn(
+            'grid gap-8',
+            // Lined up with what's in the player's card.
+            standalone ? '-mt-4 px-4' : 'xl:grid-cols-[minmax(0,1fr)_20rem] 2xl:grid-cols-[minmax(0,1fr)_24rem]',
+          )}
+        >
           {(notes || tracklist || discussion) && (
             <div className="flex min-w-0 flex-col gap-8">
               {notes}

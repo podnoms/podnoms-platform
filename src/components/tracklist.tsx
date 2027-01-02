@@ -28,13 +28,15 @@ function storeMinimised(minimised: boolean) {
 // An episode's tracklist as listeners see it, under the show notes: each
 // track's start time plays from there, and the track playing is marked. Its
 // heading minimises it. `action` sits beside the heading: the owner's way to
-// edit it.
+// edit it. `quiet`, for the share page, is small and muted, and marks the track
+// playing only by its brighter text.
 export function Tracklist({
   tracks,
   position,
   playing,
   onSeek,
   action,
+  quiet = false,
 }: {
   tracks: Track[]
   // Where the listener is in this episode, and whether it's playing.
@@ -42,6 +44,7 @@ export function Tracklist({
   playing: boolean
   onSeek: (seconds: number) => void
   action?: ReactNode
+  quiet?: boolean
 }) {
   // Only marked while it plays (or is paused part way), not before it's started.
   const started = position > 0 || playing
@@ -57,25 +60,28 @@ export function Tracklist({
   }
 
   return (
-    <section className="flex flex-col gap-3" aria-labelledby="tracklist-heading">
+    <section className={cn('flex flex-col', quiet ? 'gap-1' : 'gap-3')} aria-labelledby="tracklist-heading">
       <div className="flex max-w-prose items-center justify-between gap-2">
-        <h2 id="tracklist-heading" className="text-lg font-semibold">
+        <h2 id="tracklist-heading" className={quiet ? 'text-xs font-medium text-muted-foreground' : 'text-lg font-semibold'}>
           <button
             type="button"
             onClick={toggle}
             aria-expanded={!minimised}
             aria-controls={listId}
-            className="-mx-1 flex items-center gap-2 rounded-md px-1 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            className={cn(
+              '-mx-1 flex items-center rounded-md px-1 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+              quiet ? 'gap-1.5 hover:text-foreground' : 'gap-2',
+            )}
           >
-            <Icons.tracklist className="size-5 text-muted-foreground" />
+            {!quiet && <Icons.tracklist className="size-5 text-muted-foreground" />}
             Tracklist
             {minimised && (
-              <span className="text-sm font-normal text-muted-foreground">
+              <span className={cn('font-normal text-muted-foreground', !quiet && 'text-sm')}>
                 {tracks.length === 1 ? '1 track' : `${tracks.length} tracks`}
               </span>
             )}
             <Icons.chevronDown
-              className={cn('size-4 text-muted-foreground transition-transform', minimised && '-rotate-90')}
+              className={cn(quiet ? 'size-3.5' : 'size-4', 'text-muted-foreground transition-transform', minimised && '-rotate-90')}
             />
           </button>
         </h2>
@@ -89,12 +95,12 @@ export function Tracklist({
               <li
                 key={`gap-${row.startSeconds}`}
                 aria-current={isCurrent ? 'true' : undefined}
-                className={cn('flex items-baseline gap-3 rounded-lg px-2 py-1.5', isCurrent && 'bg-primary/10')}
+                className={rowClass(quiet, isCurrent)}
               >
                 <span className="w-6 shrink-0" />
-                <StartTime seconds={row.startSeconds} onSeek={onSeek} />
-                <span className="min-w-0 text-sm text-muted-foreground">Unknown</span>
-                {isCurrent && playing && (
+                <StartTime seconds={row.startSeconds} onSeek={onSeek} quiet={quiet} />
+                <span className={cn('min-w-0', !quiet && 'text-sm text-muted-foreground')}>Unknown</span>
+                {isCurrent && playing && !quiet && (
                   <span className="ml-auto shrink-0 text-xs font-medium text-primary">Now playing</span>
                 )}
               </li>
@@ -106,20 +112,20 @@ export function Tracklist({
             <li
               key={track.id}
               aria-current={isCurrent ? 'true' : undefined}
-              className={cn('flex items-baseline gap-3 rounded-lg px-2 py-1.5', isCurrent && 'bg-primary/10')}
+              className={rowClass(quiet, isCurrent)}
             >
-              <span className="w-6 shrink-0 text-right text-sm text-muted-foreground tabular-nums">{number}</span>
+              <span className={cn('w-6 shrink-0 text-right text-muted-foreground tabular-nums', !quiet && 'text-sm')}>{number}</span>
               {track.startSeconds != null ? (
-                <StartTime seconds={track.startSeconds} onSeek={onSeek} />
+                <StartTime seconds={track.startSeconds} onSeek={onSeek} quiet={quiet} />
               ) : (
-                tracks.some((other) => other.startSeconds != null) && <span className="w-16 shrink-0" />
+                tracks.some((other) => other.startSeconds != null) && <span className={cn('shrink-0', quiet ? 'w-12' : 'w-16')} />
               )}
-              <span className={cn('min-w-0 text-sm', isCurrent && 'font-medium')}>
+              <span className={cn('min-w-0', !quiet && 'text-sm', !quiet && isCurrent && 'font-medium')}>
                 {track.artist && <span>{track.artist}</span>}
-                {track.artist && <span className="text-muted-foreground"> – </span>}
-                <span className={cn(track.artist && !isCurrent && 'text-muted-foreground')}>{track.title}</span>
+                {track.artist && <span className={cn(!quiet && 'text-muted-foreground')}> – </span>}
+                <span className={cn(!quiet && track.artist && !isCurrent && 'text-muted-foreground')}>{track.title}</span>
               </span>
-              {isCurrent && playing && (
+              {isCurrent && playing && !quiet && (
                 <span className="ml-auto shrink-0 text-xs font-medium text-primary">Now playing</span>
               )}
             </li>
@@ -130,13 +136,32 @@ export function Tracklist({
   )
 }
 
+function rowClass(quiet: boolean, isCurrent: boolean) {
+  return cn(
+    'flex items-baseline gap-3 rounded-lg px-2',
+    quiet ? 'py-1 text-xs text-muted-foreground' : 'py-1.5',
+    isCurrent && (quiet ? 'text-foreground' : 'bg-primary/10'),
+  )
+}
+
 // Where a row starts, playing from there when pressed.
-function StartTime({ seconds, onSeek }: { seconds: number; onSeek: (seconds: number) => void }) {
+function StartTime({
+  seconds,
+  onSeek,
+  quiet,
+}: {
+  seconds: number
+  onSeek: (seconds: number) => void
+  quiet: boolean
+}) {
   return (
     <button
       type="button"
       onClick={() => onSeek(seconds)}
-      className="w-16 shrink-0 rounded-sm text-left text-sm text-primary tabular-nums outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      className={cn(
+        'shrink-0 rounded-sm text-left tabular-nums outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50',
+        quiet ? 'w-12 hover:text-foreground' : 'w-16 text-sm text-primary',
+      )}
       title={`Play from ${formatClock(seconds)}`}
     >
       {formatClock(seconds)}

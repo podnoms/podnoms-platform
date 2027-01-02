@@ -14,18 +14,35 @@ import {
 } from '~/components/ui/alert-dialog'
 import { Button } from '~/components/ui/button'
 import { ButtonGroup } from '~/components/ui/button-group'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '~/components/ui/dialog'
-import { Field, FieldDescription, FieldError, FieldLabel, FieldTitle } from '~/components/ui/field'
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '~/components/ui/dialog'
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+  FieldTitle,
+} from '~/components/ui/field'
 import { Input } from '~/components/ui/input'
+import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from '~/components/ui/item'
+import { Spinner } from '~/components/ui/spinner'
 import { PaidFeatureNotice, usePaidAccess } from '~/components/paid-feature-notice'
-import { createMyLiveKey, fetchMyLive, revokeMyLiveKey, saveMyLiveTitle } from '~/functions/live'
+import { createMyLiveKey, fetchMyLive, saveMyLiveTitle } from '~/functions/live'
 import { formatDateTime, formatLength } from '~/lib/format'
 import { liveTitleMaxLength } from '~/lib/live-schema'
 import { showParams, episodeParams } from '~/lib/paths'
-import { cn } from '~/lib/utils'
 
 // How often the open dialog checks whether the show has gone live or stopped.
-const refreshMs = 10_000
+const refreshMs = 5_000
 
 type Settings = Awaited<ReturnType<typeof fetchMyLive>>
 type Show = { id: string; slug: string; ownerSlug: string; title: string }
@@ -62,23 +79,25 @@ export function GoLiveButton({ show, live }: { show: Show; live: boolean }) {
           </Button>
         </DialogTrigger>
       )}
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
         <GoLiveSettings show={show} />
       </DialogContent>
     </Dialog>
   )
 }
 
-// Broadcasting live from OBS: the server and stream key to paste in, the
-// next broadcast's title, what's on now, and past broadcasts with the draft
-// episodes made from their recordings. Only mounted while the dialog is open,
-// so it only loads (and refreshes) then.
+// Broadcasting live from OBS, in two steps: the broadcast's title, then the
+// server and stream key to paste into OBS, waiting there for its stream (the
+// show goes live by itself when it arrives). Past broadcasts are listed with
+// the episodes made from their recordings. Only mounted while the dialog is
+// open, so it only loads (and refreshes) then.
 function GoLiveSettings({ show }: { show: Show }) {
   const paidAccess = usePaidAccess()
   const [settings, setSettings] = useState<Settings | null>(null)
+  const [step, setStep] = useState<'details' | 'connect'>('details')
   const [title, setTitle] = useState('')
   const [pending, setPending] = useState(false)
-  const [confirm, setConfirm] = useState<'reset' | 'revoke' | null>(null)
+  const [confirmReset, setConfirmReset] = useState(false)
   const [error, setError] = useState<string>()
 
   const load = useCallback(
@@ -102,79 +121,89 @@ function GoLiveSettings({ show }: { show: Show }) {
     return () => clearInterval(timer)
   }, [load])
 
+  // Whether it worked.
   async function run(action: () => Promise<unknown>) {
     setPending(true)
     setError(undefined)
     try {
       await action()
       await load()
+      return true
     } catch {
       setError('Something went wrong saving that. Please try again.')
+      return false
     } finally {
       setPending(false)
-      setConfirm(null)
     }
   }
 
-  const makeKey = () => run(() => createMyLiveKey({ data: { showId: show.id } }))
-
-  function saveTitle(event: FormEvent) {
-    event.preventDefault()
-    void run(() => saveMyLiveTitle({ data: { showId: show.id, title } }))
-  }
-
-  if (!paidAccess) {
+  if (!paidAccess || !settings) {
     return (
       <>
         <DialogHeader>
           <DialogTitle>Go live</DialogTitle>
+          <DialogDescription>Stream video from OBS to your show's live page.</DialogDescription>
         </DialogHeader>
-        <PaidFeatureNotice feature="live" />
+        {!paidAccess ? (
+          <PaidFeatureNotice feature="live" />
+        ) : error ? (
+          <FieldError>{error}</FieldError>
+        ) : (
+          <Spinner className="mx-auto my-8" />
+        )}
       </>
     )
   }
 
-  if (!settings) {
-    return (
-      <DialogHeader>
-        <DialogTitle>Go live</DialogTitle>
-        <DialogDescription>{error ?? 'Loading…'}</DialogDescription>
-      </DialogHeader>
-    )
+  const { live, liveTitle, streamKey } = settings
+
+  async function saveDetails(event: FormEvent) {
+    event.preventDefault()
+    const saved = await run(async () => {
+      if (title !== (liveTitle ?? '')) await saveMyLiveTitle({ data: { showId: show.id, title } })
+      // The first time, there's no key for the next step to show.
+      if (!streamKey) await createMyLiveKey({ data: { showId: show.id } })
+    })
+    if (saved) setStep('connect')
   }
 
-  const { live } = settings
-  return (
-    <>
-      <DialogHeader>
-        <DialogTitle>Go live</DialogTitle>
-        <DialogDescription>
-          Stream video from OBS to your show's live page. Afterwards, the recording becomes a private episode.
-        </DialogDescription>
-      </DialogHeader>
+  async function resetKey() {
+    await run(() => createMyLiveKey({ data: { showId: show.id } }))
+    setConfirmReset(false)
+  }
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-muted/40 p-3">
-        <div className="flex min-w-0 flex-1 items-center gap-3">
-          <span
-            className={cn('size-2 shrink-0 rounded-full', live ? 'animate-pulse bg-destructive' : 'bg-muted-foreground/50')}
-          />
-          <div className="flex min-w-0 flex-col">
-            <span className="truncate font-medium">{live ? live.title : 'Offline'}</span>
-            {live && <span className="text-muted-foreground">Live since {formatDateTime(live.startedAt)}</span>}
-          </div>
-        </div>
+  const liveNow = live && (
+    <Item variant="outline">
+      <ItemContent>
+        <ItemTitle>
+          <span className="size-2 shrink-0 animate-pulse rounded-full bg-destructive" />
+          You're live
+        </ItemTitle>
+        <ItemDescription>To finish, stop streaming in OBS.</ItemDescription>
+      </ItemContent>
+      <ItemActions>
         <Button variant="outline" size="sm" asChild>
-          <Link to="/$user/$show/live" params={showParams(show)} target="_blank">
-            <Icons.externalLink />
-            Live page
+          <Link to="/$user/$show/live" params={showParams(show)}>
+            View live page
           </Link>
         </Button>
-      </div>
+      </ItemActions>
+    </Item>
+  )
 
-      <form onSubmit={saveTitle}>
-        <Field>
-          <FieldLabel htmlFor="live-title">Broadcast title</FieldLabel>
-          <div className="flex gap-2">
+  if (step === 'details') {
+    return (
+      <>
+        <DialogHeader>
+          <DialogTitle>Go live</DialogTitle>
+          <DialogDescription>
+            Stream video from OBS to your show's live page. Afterwards, the recording becomes a private episode.
+          </DialogDescription>
+        </DialogHeader>
+        {liveNow}
+        <form id="go-live-details" onSubmit={saveDetails}>
+          <Field>
+            <FieldLabel htmlFor="live-title">Broadcast title</FieldLabel>
             <Input
               id="live-title"
               value={title}
@@ -182,116 +211,120 @@ function GoLiveSettings({ show }: { show: Show }) {
               placeholder={`${show.title} live, with today's date`}
               onChange={(event) => setTitle(event.target.value)}
             />
-            <Button type="submit" variant="outline" disabled={pending || title === (settings.liveTitle ?? '')}>
-              Save
+          </Field>
+        </form>
+        <PastBroadcasts show={show} broadcasts={settings.broadcasts} />
+        {error && <FieldError>{error}</FieldError>}
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button variant="outline">Cancel</Button>
+          </DialogClose>
+          <Button type="submit" form="go-live-details" disabled={pending}>
+            Save and continue
+          </Button>
+        </DialogFooter>
+      </>
+    )
+  }
+
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>Connect OBS</DialogTitle>
+        <DialogDescription>
+          In OBS, open Settings → Stream, choose Custom as the service, and paste these in.
+        </DialogDescription>
+      </DialogHeader>
+      <FieldGroup>
+        <Field>
+          <FieldTitle>Server URL</FieldTitle>
+          <CopyField label="Server URL" value={settings.server} />
+        </Field>
+        <Field>
+          <FieldTitle>Stream key</FieldTitle>
+          {streamKey && <CopyField label="Stream key" value={streamKey} masked />}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <FieldDescription>Keep this to yourself. If it gets shared, reset it.</FieldDescription>
+            <Button variant="outline" size="sm" disabled={pending} onClick={() => setConfirmReset(true)}>
+              Reset stream key
             </Button>
           </div>
         </Field>
-      </form>
-
-      <section aria-labelledby="obs-heading" className="flex flex-col gap-4 border-t pt-4">
-        <div className="flex flex-col gap-1">
-          <h3 id="obs-heading" className="font-semibold">
-            Connect OBS
-          </h3>
-          <p className="text-muted-foreground">
-            {settings.streamKey
-              ? 'In OBS, go to Settings → Stream and choose the Custom service.'
-              : 'OBS needs a stream key to broadcast to this show.'}
-          </p>
-        </div>
-        {settings.streamKey ? (
-          <>
-            <Field>
-              <FieldTitle>Server</FieldTitle>
-              <CopyField label="Server" value={settings.server} />
-            </Field>
-            <Field>
-              <FieldTitle>Stream key</FieldTitle>
-              <CopyField label="Stream key" value={settings.streamKey} masked />
-              <FieldDescription>Keep this private: anyone who has it can broadcast as this show.</FieldDescription>
-            </Field>
-            <div className="flex flex-wrap gap-2">
-              <Button variant="outline" size="sm" disabled={pending} onClick={() => setConfirm('reset')}>
-                <Icons.retry />
-                New stream key
-              </Button>
-              <Button variant="ghost" size="sm" disabled={pending} onClick={() => setConfirm('revoke')}>
-                Turn off streaming
-              </Button>
-            </div>
-          </>
-        ) : (
-          <Button className="w-fit" disabled={pending} onClick={() => void makeKey()}>
-            <Icons.securityKey />
-            Make a stream key
-          </Button>
-        )}
-      </section>
-      {error && <FieldError>{error}</FieldError>}
-
-      {settings.broadcasts.some((broadcast) => broadcast.endedAt) && (
-        <section aria-labelledby="past-broadcasts-heading" className="flex flex-col gap-2 border-t pt-4">
-          <h3 id="past-broadcasts-heading" className="text-sm font-semibold">
-            Past broadcasts
-          </h3>
-          <ul className="flex flex-col divide-y">
-            {settings.broadcasts
-              .filter((broadcast) => broadcast.endedAt)
-              .map((broadcast) => (
-                <li key={broadcast.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5 text-sm">
-                  <div className="flex min-w-0 flex-1 flex-col">
-                    <span className="truncate font-medium">{broadcast.title}</span>
-                    <span className="text-muted-foreground">
-                      {formatDateTime(broadcast.startedAt)} ·{' '}
-                      {formatLength(Math.max(60, (broadcast.endedAt!.getTime() - broadcast.startedAt.getTime()) / 1000))}
-                    </span>
-                  </div>
-                  {broadcast.episode ? (
-                    <Button variant="outline" size="sm" asChild>
-                      {/* Until it's ready, only its manage page shows it. */}
-                      <Link
-                        to={broadcast.episode.status === 'ready' ? '/$user/$show/$episode' : '/$user/$show/$episode/manage'}
-                        params={episodeParams(show, broadcast.episode.slug)}
-                      >
-                        {broadcast.episode.status === 'ready' ? 'Episode' : 'Episode (processing)'}
-                      </Link>
-                    </Button>
-                  ) : (
-                    <span className="text-muted-foreground">No recording</span>
-                  )}
-                </li>
-              ))}
-          </ul>
-        </section>
+      </FieldGroup>
+      {liveNow || (
+        <Item variant="outline" role="status">
+          <ItemMedia>
+            <Spinner />
+          </ItemMedia>
+          <ItemContent>
+            <ItemTitle>Waiting for your stream</ItemTitle>
+            <ItemDescription>You'll go live when you press Start Streaming in OBS.</ItemDescription>
+          </ItemContent>
+        </Item>
       )}
+      {error && <FieldError>{error}</FieldError>}
+      <DialogFooter>
+        <Button variant="outline" disabled={pending} onClick={() => setStep('details')}>
+          Back
+        </Button>
+      </DialogFooter>
 
-      <AlertDialog open={confirm !== null} onOpenChange={(open) => !open && setConfirm(null)}>
+      <AlertDialog open={confirmReset} onOpenChange={setConfirmReset}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{confirm === 'reset' ? 'Make a new stream key?' : 'Turn off streaming?'}</AlertDialogTitle>
+            <AlertDialogTitle>Reset your stream key?</AlertDialogTitle>
             <AlertDialogDescription>
-              {confirm === 'reset'
-                ? "The current key stops working, so OBS will need the new one. A broadcast that's on now carries on."
-                : "The current key stops working, and you won't be able to go live until you make a new one."}
+              The current key stops working, so OBS will need the new one. A broadcast that's on now carries on.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              disabled={pending}
-              onClick={() =>
-                void (confirm === 'reset'
-                  ? makeKey()
-                  : run(() => revokeMyLiveKey({ data: { showId: show.id } })))
-              }
-            >
-              {confirm === 'reset' ? 'Make a new key' : 'Turn off'}
+            <AlertDialogAction variant="destructive" disabled={pending} onClick={() => void resetKey()}>
+              Reset stream key
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
     </>
+  )
+}
+
+function PastBroadcasts({ show, broadcasts }: { show: Show; broadcasts: Settings['broadcasts'] }) {
+  const past = broadcasts.filter((broadcast) => broadcast.endedAt)
+  if (past.length === 0) return null
+  return (
+    <section aria-labelledby="past-broadcasts-heading" className="flex flex-col gap-2">
+      <h3 id="past-broadcasts-heading" className="font-medium">
+        Past broadcasts
+      </h3>
+      <ItemGroup className="gap-2">
+        {past.map((broadcast) => (
+          <Item key={broadcast.id} role="listitem" variant="outline">
+            <ItemContent>
+              <ItemTitle>{broadcast.title}</ItemTitle>
+              <ItemDescription>
+                {formatDateTime(broadcast.startedAt)} ·{' '}
+                {formatLength(Math.max(60, (broadcast.endedAt!.getTime() - broadcast.startedAt.getTime()) / 1000))}
+              </ItemDescription>
+            </ItemContent>
+            <ItemActions>
+              {broadcast.episode ? (
+                <Button variant="outline" size="sm" asChild>
+                  {/* Until it's ready, only its manage page shows it. */}
+                  <Link
+                    to={broadcast.episode.status === 'ready' ? '/$user/$show/$episode' : '/$user/$show/$episode/manage'}
+                    params={episodeParams(show, broadcast.episode.slug)}
+                  >
+                    {broadcast.episode.status === 'ready' ? 'Episode' : 'Episode (processing)'}
+                  </Link>
+                </Button>
+              ) : (
+                <span className="text-muted-foreground">No recording</span>
+              )}
+            </ItemActions>
+          </Item>
+        ))}
+      </ItemGroup>
+    </section>
   )
 }
